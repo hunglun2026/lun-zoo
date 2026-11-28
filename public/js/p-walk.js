@@ -14,7 +14,7 @@ Zoo.boot(async function (animals, meta) {
 
   let map;
   for (let k = 0; k < 2 && !map; k++) {
-    try { map = await fetch("/js/walk-map.json?v=44").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    try { map = await fetch("/js/walk-map.json?v=45").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
   }
   if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
@@ -110,7 +110,7 @@ Zoo.boot(async function (animals, meta) {
     const d = $("w-src"); player.paused = true;
     $("w-srcbody").innerHTML = '<div class="dlg-bar"><button class="btn" id="ws-x">關閉 ✕</button></div><h2 style="margin-top:0">資料來源</h2>' +
       '<p><b>地圖</b>：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者，依 ODbL 授權使用。園區的建築、步道、館區範圍來自這份資料，整理後的檔案也以 ODbL 授權提供（<a href="/js/walk-map.json">walk-map.json</a>）。</p>' +
-      '<p><b>地形高度</b>：produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved</p>' +
+      '<p><b>地形高度</b>：produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved。Copernicus 計畫與相關單位，對這份地形資料的任何用途與結果，都不負任何責任。</p>' +
       '<p><b>動物位置</b>：除了地圖上有標出名字的展示點，其他動物是沿步道排列的示意位置，不是動物園真實的展區位置。</p>' +
       '<p><a href="/open-data">更多資料來源說明</a></p>';
     $("ws-x").onclick = () => d.close(); d.addEventListener("close", () => { player.paused = false; }, { once: true }); d.showModal();
