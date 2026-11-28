@@ -96,7 +96,7 @@ window.WalkUI = (function () {
       $("wc-name").append(Speak.btn(() => [[a.nameClean + "。" + (low ? a.simple : (a.feature1 || a.simple)), $("wc-say")]], "念給我聽"));
       $("wc-x").onclick = () => dlg.close();
       $("wc-more").onclick = () => detail(e);
-      $("wc-feed").onclick = () => { dlg.close(); setTimeout(() => api.requestFeed && api.requestFeed(e), 0); };
+      $("wc-feed").onclick = () => { dlg.close(); setTimeout(() => { if (api.requestFeed && !api.requestFeed(e)) say("保育員正在忙，等一下再來看。"); }, 0); };
       player.paused = true;
       dlg.showModal();
       if (first && Fx.isOn()) Fx.right();
@@ -114,7 +114,7 @@ window.WalkUI = (function () {
         '<div class="fact" style="background:var(--orange-l)"><h4>一句話認識牠</h4><p class="zy">' + esc(a.simple) + "</p></div>" +
         '<div class="facts">' + fact("長什麼樣子", a.feature) + fact("吃什麼", a.diet) + fact("住在哪裡", a.habitat) + fact("從哪裡來", a.distribution) +
         fact("行為", a.behavior) + fact("面臨的危機", a.crisis) + fact("在動物園哪裡看到", a.location) + "</div>" +
-        (vid ? '<h3>🎬 影片</h3><iframe src="' + vid + '" title="' + esc(a.nameClean) + ' 影片" style="width:100%;aspect-ratio:16/9;border:0;border-radius:14px" loading="lazy" allowfullscreen></iframe>' : "") +
+        (vid ? '<h3>🎬 影片</h3><p><button class="btn" id="wd-vid">▶ 看影片（會連到 YouTube）</button></p>' : "") +
         (a.voices.length ? "<h3>🔊 聲音</h3>" + a.voices.map((v) => "<p>" + esc(v.alt) + '<br><audio controls preload="none" src="' + esc(v.url) + '"></audio></p>').join("") : "") +
         '<p style="font-size:.8rem;color:var(--ink2)">資料與照片來源：<a href="https://www.zoo.gov.tw/" target="_blank" rel="noopener">臺北市立動物園</a>。' + Zoo.creditLine(a) + "</p>";
       const gal = $("wd-gal");
@@ -122,6 +122,7 @@ window.WalkUI = (function () {
       if (!a.pics.length) gal.appendChild(Zoo.placeholder(a, "xl"));
       $("wd-name").append(Speak.btn(() => [[a.nameClean, $("wd-name")]], "念名字"));
       body.querySelectorAll(".fact").forEach((f) => f.querySelector("h4").append(Speak.btn(() => [[f.querySelector("p").textContent, f]], "念這一段")));
+      if (vid) $("wd-vid").onclick = (ev) => { ev.target.closest("p").innerHTML = '<iframe src="' + vid + '" title="' + esc(a.nameClean) + ' 影片" style="width:100%;aspect-ratio:16/9;border:0;border-radius:14px" allowfullscreen></iframe>'; };
       $("wd-x").onclick = () => dlg.close();
       $("wd-back").onclick = () => { dlg.close(); setTimeout(() => openCard(e), 0); };
       dlg.scrollTop = 0; body.parentElement.scrollTop = 0;
@@ -184,7 +185,7 @@ window.WalkUI = (function () {
           const [px, py] = toXY(map.zones[k].c[0], map.zones[k].c[1], c.width, c.height);
           g.font = "700 15px ZooSans, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
           const t = z.ico + " " + z.name, w = g.measureText(t).width + 16;
-          g.fillStyle = z.color; g.beginPath(); g.roundRect(px - w / 2, py - 12, w, 24, 12); g.fill();
+          g.fillStyle = z.color; g.beginPath(); if (g.roundRect) g.roundRect(px - w / 2, py - 12, w, 24, 12); else g.rect(px - w / 2, py - 12, w, 24); g.fill();
           g.fillStyle = "#fff"; g.fillText(t, px, py + 1);
         });
       }
@@ -234,6 +235,7 @@ window.WalkUI = (function () {
     getMarker = () => null; let hintT = 0;
     function say(text) { const h = $("w-hint"); h.textContent = text; h.classList.remove("fade"); clearTimeout(hintT); hintT = setTimeout(() => h.classList.add("fade"), 8000); }
     function feedDone(e) {
+      if (dlg.open) { dlg.addEventListener("close", () => feedDone(e), { once: true }); return; }
       const a = e.a; st.fed[a.id] = Date.now(); save(); drawQuestChip();
       const diet = (a.diet || "").trim(), food = diet.slice(0, 110);
       body.innerHTML = '<div class="dlg-bar"><button class="btn" id="wf-x">繼續散步 ✕</button></div>' +

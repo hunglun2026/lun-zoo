@@ -111,7 +111,7 @@ window.WalkPlayer = (function () {
       if (P.jy > 0.001 || P.vy > 0) { P.vy -= GRAV * dt; P.jy += P.vy * dt; if (P.jy <= 0) { P.jy = 0; P.vy = 0; } }
       const gy = world.heightAt(P.x, P.z);
       P.y += (gy - P.y) * Math.min(1, dt * (air ? 30 : 14));
-      const fvTarget = P.fpv ? 62 : 58 + (spd > WALK * 1.3 ? 9 : 0); // 衝刺時視野變寬，有速度感
+      const fvTarget = P.fpv ? 62 : 58 + (spd > WALK * 1.3 && !P.calm ? 9 : 0); // 衝刺時視野變寬，有速度感
       camera.fov += (fvTarget - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix();
 
       avatar.position.set(P.x, P.y + P.jy, P.z);

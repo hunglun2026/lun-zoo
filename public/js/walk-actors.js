@@ -9,6 +9,10 @@ window.WalkActors = (function () {
 
   const matCache = new Map();
   const mat = (hex) => { let m = matCache.get(hex); if (!m) { m = new T.MeshLambertMaterial({ color: hex, flatShading: true }); matCache.set(hex, m); } return m; };
+  // 展區地面：依棲地鋪不同顏色（沙漠沙地、極地冰雪、草原、森林…），讓動物不是站在一整片草上
+  const PATCH = { desert: "#e0c58a", polar: "#e6eff3", sea: "#9fd2e8", mountain: "#b3aa9a", water: "#8fc8d6", grass: "#bcd17c", forest: "#7ea463" };
+  const patchCache = new Map();
+  const patchMat = (hex) => { let m = patchCache.get(hex); if (!m) { m = new T.MeshLambertMaterial({ color: hex, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); patchCache.set(hex, m); } return m; };
   const G = {
     ball: new T.SphereGeometry(1, 10, 8), box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(1, 1, 1, 8),
     cone: new T.ConeGeometry(1, 1, 8), disc: new T.CircleGeometry(1, 20), ring: new T.RingGeometry(0.82, 1, 28),
@@ -160,7 +164,7 @@ window.WalkActors = (function () {
   }
 
   function create(scene, world, onSeenCheck, opts) {
-    const herdScale = opts && opts.herd != null ? opts.herd : 1; // 同伴數量倍率：省電模式 0、手機 0.5
+    let herdScale = opts && opts.herd != null ? opts.herd : 1; // 同伴數量倍率：省電模式 0、手機 0.5
     const entries = [];
     const root = new T.Group(); scene.add(root);
     let acc = 0, activeCount = 0;
@@ -195,6 +199,9 @@ window.WalkActors = (function () {
       const fig = BUILD[kind](color, opt); fig.g.scale.setScalar(s * (e.scale || 1)); fig.g.rotation.y = e.ang;
       o.add(fig.g);
       const seen = onSeenCheck(a.id);
+      const hid = a.habitatInfo && a.habitatInfo.id;
+      const patch = new T.Mesh(G.disc, patchMat(PATCH[hid] || "#a9c47a"));
+      patch.rotation.x = -Math.PI / 2; patch.scale.set(4.6, 4.6, 1); patch.position.y = 0.05; patch.receiveShadow = true; o.add(patch);
       const ring = new T.Mesh(ringGeo, new T.MeshBasicMaterial({ color: seen ? 0x4cc36f : 0xffc83d, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(2.1); ring.position.y = 0.08; o.add(ring);
       const shadow = new T.Mesh(G.disc, new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false }));
@@ -230,6 +237,16 @@ window.WalkActors = (function () {
         f.g.rotation.y = Math.random() * 6.283;
         f.g.traverse((q) => { if (q.isMesh && q.material.isMeshLambertMaterial) q.castShadow = true; });
         e.obj.add(f.g); e.extras.push({ fig: f, ph: Math.random() * 20 });
+      }
+      // 展區邊緣的幾塊石頭（只在走近時才放）
+      const rockC = e.a.habitatInfo && ["desert", "polar", "mountain"].includes(e.a.habitatInfo.id) ? "#9a9488" : "#8d8a80";
+      for (let i = 0; i < 3; i++) {
+        const g = new T.Group(), ang = e.ang + Math.PI + (i - 1) * 0.9 + (Math.random() - 0.5) * 0.3, r = 4.1;
+        m(g, "ball", rockC, [0, 0.18, 0], [0.55 + Math.random() * 0.4, 0.34 + Math.random() * 0.2, 0.5 + Math.random() * 0.35]);
+        const dx = Math.sin(ang) * r, dz = Math.cos(ang) * r;
+        g.position.set(dx, world.heightAt(e.x + dx, e.z + dz) - world.heightAt(e.x, e.z), dz); g.rotation.y = Math.random() * 6.283;
+        g.traverse((q) => { if (q.isMesh) q.castShadow = true; });
+        e.obj.add(g); e.extras.push({ fig: { g, anim() {} }, ph: 0 });
       }
     }
     function dropExtras(e) { e.extras.forEach((x) => e.obj.remove(x.fig.g)); e.extras = null; }
@@ -267,6 +284,7 @@ window.WalkActors = (function () {
     return {
       add(e) { e.phase = Math.random() * 20; e.near = false; entries.push(e); },
       update, nearest, refresh, entries,
+      setHerd(v) { herdScale = v; entries.forEach((e) => { if (e.extras) dropExtras(e); }); },
       get active() { return activeCount; },
     };
   }

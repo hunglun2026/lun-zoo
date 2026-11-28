@@ -1,7 +1,7 @@
 /* 3D 散步（/walk）主程式：載入真實地圖與動物資料，把動物放進各館區，啟動畫面與操作。
    場景在 walk-world.js、動物在 walk-actors.js、玩家在 walk-player.js、介面在 walk-ui.js。
    網址：#z=館區代號 直接走到某個館區；#lite=1 強制省電畫質。 */
-Zoo.boot(async function (animals) {
+Zoo.boot(async function (animals, meta) {
   const $ = (id) => document.getElementById(id);
   const fail = (msg) => { $("w-load").innerHTML = msg + '<p><a class="btn primary" href="/map">改用平面版逛動物園</a></p>'; $("w-load").classList.add("err"); };
 
@@ -13,8 +13,11 @@ Zoo.boot(async function (animals) {
   if (Zoo.hashParams().lite === "1") lite = true;
 
   let map;
-  try { map = await fetch("/js/walk-map.json?v=42").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
-  catch (e) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
+  for (let k = 0; k < 2 && !map; k++) {
+    try { map = await fetch("/js/walk-map.json?v=44").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
+  }
+  if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
 
   const { zones } = Zones.assign(animals);
   const zoneColors = {}, zoneInfo = {};
@@ -27,12 +30,17 @@ Zoo.boot(async function (animals) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1 : coarse ? 1.5 : 1.8));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; // 電影感色調，亮部不死白
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    $("w-load").hidden = false; $("w-load").classList.add("err");
+    $("w-load").innerHTML = '3D 畫面暫時中斷了。<p><button class="btn primary" onclick="location.reload()">重新載入</button> <a class="btn" href="/map">改用平面版</a></p>';
+  });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#cfe6f2");
   scene.fog = new THREE.FogExp2(new THREE.Color("#d6ecde"), lite ? 0.0065 : 0.0042);
   scene.add(new THREE.HemisphereLight(0xdfeeff, 0x8fa56c, 1.05));
   const sun = new THREE.DirectionalLight(0xffe2b8, 2.3); scene.add(sun, sun.target);
-  const SUN_OFF = new THREE.Vector3(-70, 120, 50), shadowOn = !lite;
+  const SUN_OFF = new THREE.Vector3(-70, 120, 50); let shadowOn = !lite;
   if (shadowOn) { // 影子只畫玩家附近 60 公尺，光源跟著玩家走
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const sc = sun.shadow.camera, R = coarse ? 42 : 60;
@@ -82,7 +90,7 @@ Zoo.boot(async function (animals) {
 
   const player = WalkPlayer.create(scene, camera, canvas, world);
   const wantZone = Zoo.hashParams().z;
-  const zm = wantZone && map.zones[wantZone];
+  const zm = wantZone && Object.prototype.hasOwnProperty.call(map.zones, wantZone) ? map.zones[wantZone] : null;
   const face = (x0, z0, x1, z1) => Math.atan2(x1 - x0, -(z1 - z0));
   if (zm) { const s = zm.slots[0] || zm.c; player.teleport(s[0], s[1], face(s[0], s[1], zm.c[0], zm.c[1])); }
   else { // 從動物園正門進來，面向園內（遊客中心與熊貓館的方向）
@@ -97,6 +105,16 @@ Zoo.boot(async function (animals) {
   const crowd = WalkCrowd.create(scene, map, world, { count: lite ? 50 : coarse ? 100 : 170, shadow: shadowOn });
 
   // ---- 按鈕與鍵盤 ----
+  if (meta && meta.version) { const v = document.createElement("span"); v.textContent = " v" + meta.version; $("w-srcbtn").after(v); } // 版本號固定顯示
+  $("w-srcbtn").onclick = () => { // 資料來源與授權的完整聲明（Copernicus 要求照原文附上）
+    const d = $("w-src"); player.paused = true;
+    $("w-srcbody").innerHTML = '<div class="dlg-bar"><button class="btn" id="ws-x">關閉 ✕</button></div><h2 style="margin-top:0">資料來源</h2>' +
+      '<p><b>地圖</b>：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者，依 ODbL 授權使用。園區的建築、步道、館區範圍來自這份資料，整理後的檔案也以 ODbL 授權提供（<a href="/js/walk-map.json">walk-map.json</a>）。</p>' +
+      '<p><b>地形高度</b>：produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved</p>' +
+      '<p><b>動物位置</b>：除了地圖上有標出名字的展示點，其他動物是沿步道排列的示意位置，不是動物園真實的展區位置。</p>' +
+      '<p><a href="/open-data">更多資料來源說明</a></p>';
+    $("ws-x").onclick = () => d.close(); d.addEventListener("close", () => { player.paused = false; }, { once: true }); d.showModal();
+  };
   $("w-view").onclick = () => player.toggleView();
   $("w-grade").onclick = () => $("gradebtn").click();
   const drawGrade = () => { $("w-grade").textContent = { low: "🌱", mid: "🌿", high: "🌳" }[Zoo.grade()] + " " + Zoo.GRADES[Zoo.grade()]; };
@@ -139,8 +157,22 @@ Zoo.boot(async function (animals) {
   }
   addEventListener("resize", resize); resize();
   let cur = null, last = performance.now(), t = 0, shown = false;
+  let qLevel = 0, fpsT = 0, fpsN = 0, warm = 0;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  player.calm = calm; // 偏好減少動態的人：衝刺時不拉視野
+  function degrade() { // 0 完整 → 1 降解析度與同伴 → 2 關影子 → 3 縮短視距
+    qLevel++;
+    if (qLevel === 1) { renderer.setPixelRatio(1); actors.setHerd(0); resize(); }
+    else if (qLevel === 2) { sun.castShadow = false; shadowOn = false; }
+    else if (qLevel === 3) { camera.far = 320; camera.updateProjectionMatrix(); scene.fog.density *= 1.5; }
+    window.__walk.quality = qLevel;
+  }
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt;
+    if (shown && !document.hidden && !player.paused) { // 量畫面更新速度：前 4 秒（剛載入）不算，連續過低才降一階
+      warm += dt;
+      if (warm > 4) { fpsT += dt; fpsN++; if (fpsT >= 2.5) { if (fpsN / fpsT < 26 && qLevel < 3) degrade(); fpsT = fpsN = 0; } }
+    } else { fpsT = fpsN = 0; }
     player.update(dt);
     actors.update(player.x, player.z, dt, t);
     world.tick(dt, camera.position);
@@ -159,5 +191,5 @@ Zoo.boot(async function (animals) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  window.__walk = { player, world, actors, ui, entries, renderer, keeper }; // 自動測試與除錯用
+  window.__walk = { player, world, actors, ui, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
 });

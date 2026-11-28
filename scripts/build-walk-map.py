@@ -1,15 +1,18 @@
 """產生 3D 散步用的園區地圖資料 public/js/walk-map.json。
 
 來源：data/osm/zoo-osm.json（OpenStreetMap，ODbL，頁面要標示「地圖資料 © OpenStreetMap 貢獻者」）
-      data/osm/zoo-elev.json（Copernicus DEM GLO-90，約 90 公尺格，經 Open-Meteo 取得，需標示 Copernicus 與 Open-Meteo）
+      data/osm/zoo-elev.json（Copernicus DEM GLO-90，約 90 公尺格，由 scripts/build-elev.py 直接從 AWS 公開資料集取出；網頁要附 Copernicus 指定的來源聲明）
 用法：python scripts/build-walk-map.py
 座標：以園區中心為原點，x 向東、z 向南（北邊在畫面上方），單位公尺。
 輸出重點：館區範圍、建築、步道、水域、高程網格、2 公尺格的地面類型（碰撞與種樹用）、
          每區可放動物立牌的位置（沿步道），以及 OSM 上有標名字的展示位置（真實的動物位置）。
 """
-import json, math, random, sys
+import json
+import math
+import random
 from pathlib import Path
-from shapely.geometry import Polygon, LineString, Point, MultiPolygon
+
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
@@ -48,20 +51,20 @@ wall_out = wall.buffer(6)  # 大門外一小段路也留著
 # ---- 館區對應（key 要跟 public/js/zones.js 一樣）----
 # areas：OSM 的範圍（面）；bldgs：建築；pins：沒有範圍時用的點
 ZONE_SRC = {
-    "panda": dict(bldgs=[202941526], grow=14),
-    "kids": dict(areas=[652127817], grow=2),
-    "taiwan": dict(areas=[651908264], grow=2),
-    "pangolin": dict(pins=[11832296565], grow=16),
-    "rainforest": dict(areas=[478380212], bldgs=[478380211], grow=2),
-    "bird": dict(areas=[439627283], bldgs=[439499684], grow=2),
-    "reptile": dict(bldgs=[439499688], grow=14),
-    "insect": dict(bldgs=[478380210], areas=[1274353714], grow=14),
-    "africa": dict(areas=[438736937], bldgs=[1275271251, 1275271272], grow=2),
-    "desert": dict(areas=[652127598], grow=3),
-    "australia": dict(areas=[652127597], grow=3),
-    "temperate": dict(areas=[439499693], grow=2),
-    "penguin": dict(bldgs=[439499689], grow=14),
-    "koala": dict(bldgs=[202941528], grow=14),
+    "panda": {"bldgs": [202941526], "grow": 14},
+    "kids": {"areas": [652127817], "grow": 2},
+    "taiwan": {"areas": [651908264], "grow": 2},
+    "pangolin": {"pins": [11832296565], "grow": 16},
+    "rainforest": {"areas": [478380212], "bldgs": [478380211], "grow": 2},
+    "bird": {"areas": [439627283], "bldgs": [439499684], "grow": 2},
+    "reptile": {"bldgs": [439499688], "grow": 14},
+    "insect": {"bldgs": [478380210], "areas": [1274353714], "grow": 14},
+    "africa": {"areas": [438736937], "bldgs": [1275271251, 1275271272], "grow": 2},
+    "desert": {"areas": [652127598], "grow": 3},
+    "australia": {"areas": [652127597], "grow": 3},
+    "temperate": {"areas": [439499693], "grow": 2},
+    "penguin": {"bldgs": [439499689], "grow": 14},
+    "koala": {"bldgs": [202941528], "grow": 14},
 }
 ZONE_ORDER = list(ZONE_SRC)
 BIG_BUILDING_H = {  # 有名字的大建築，給高一點才看得出是館
@@ -152,7 +155,7 @@ for key, src in ZONE_SRC.items():
         "slots": [],
         "pins": [],
     }
-    zones[key]["poly"] = [[round(x, 1), round(z, 1)] for x, z in (zones[key]["poly"] if False else zones[key]["poly"])]
+    zones[key]["poly"] = [[round(x, 1), round(z, 1)] for x, z in zones[key]["poly"]]
 
 # ---- 入口與地標 ----
 def node_xz(i):
@@ -166,8 +169,8 @@ LAND = {
     "train": ("列車總站", node_xz(4362323695)),
     "cafe": ("大貓熊咖啡輕食館", node_xz(4364193646)),
     "birdstop": ("鳥園車站", node_xz(4342007423)),
-    "hippo": ("河馬教室", (lambda c: (c.x, c.y))(poly_of(ways[1275271272]).centroid)),
-    "edu": ("教育中心", (lambda c: (c.x, c.y))(poly_of(ways[310011146]).centroid)),
+    "hippo": ("河馬教室", (poly_of(ways[1275271272]).centroid.x, poly_of(ways[1275271272]).centroid.y)),
+    "edu": ("教育中心", (poly_of(ways[310011146]).centroid.x, poly_of(ways[310011146]).centroid.y)),
 }
 landmarks = [{"k": k, "n": n, "x": round(p[0], 1), "z": round(p[1], 1)} for k, (n, p) in LAND.items()]
 
@@ -320,7 +323,7 @@ out = {
     "water": water,
     "grid": {"cell": CELL, "x0": round(minx, 1), "z0": round(minz, 1), "w": GX, "h": GZ, "rle": rle},
     "elev": elev_out,
-    "credit": "地圖 © OpenStreetMap 貢獻者（ODbL），高程 Copernicus DEM GLO-90（經 Open-Meteo.com）",
+    "credit": "地圖 © OpenStreetMap 貢獻者（ODbL），地形 Copernicus DEM GLO-90",
 }
 OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
 print("輸出", OUT, round(OUT.stat().st_size / 1024), "KB")
