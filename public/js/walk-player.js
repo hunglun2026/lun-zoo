@@ -49,7 +49,7 @@ window.WalkPlayer = (function () {
 
     // ---- 拖曳轉視角（滑鼠或手指拖在畫面上）----
     let drag = null;
-    canvas.addEventListener("pointerdown", (e) => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointerdown", (e) => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* 手指已抬起 */ } });
     canvas.addEventListener("pointermove", (e) => {
       if (!drag || drag.id !== e.pointerId || P.paused) return;
       P.heading += (e.clientX - drag.x) * 0.0052;

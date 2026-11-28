@@ -14,7 +14,7 @@ Zoo.boot(async function (animals, meta) {
 
   let map;
   for (let k = 0; k < 2 && !map; k++) {
-    try { map = await fetch("/js/walk-map.json?v=45").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    try { map = await fetch("/js/walk-map.json?v=46").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
   }
   if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
@@ -138,7 +138,7 @@ Zoo.boot(async function (animals, meta) {
     knob.style.transform = "translate(" + dx + "px," + dy + "px)";
     player.input.x = dx / R; player.input.y = -dy / R;
   };
-  stick.addEventListener("pointerdown", (e) => { sid = e.pointerId; stick.setPointerCapture(sid); moveStick(e); });
+  stick.addEventListener("pointerdown", (e) => { sid = e.pointerId; try { stick.setPointerCapture(sid); } catch (_) { /* 手指已抬起 */ } moveStick(e); });
   stick.addEventListener("pointermove", (e) => { if (e.pointerId === sid) moveStick(e); });
   const stickEnd = (e) => { if (e.pointerId !== sid) return; sid = null; knob.style.transform = ""; player.input.x = player.input.y = 0; };
   stick.addEventListener("pointerup", stickEnd); stick.addEventListener("pointercancel", stickEnd);
