@@ -6,6 +6,7 @@
     ["classify", "分類闖關", "/classify", "🧩"],
     ["habitat", "誰住哪裡", "/habitat", "🗺️"],
     ["guess", "猜猜我是誰", "/guess", "🔍"],
+    ["walk", "3D 逛動物園", "/walk", "🧭"],
     ["passport", "探險護照", "/passport", "🎫"],
     ["teacher", "教師專區", "/teacher", "🍎"],
   ];

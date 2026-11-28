@@ -1,0 +1,136 @@
+/* 3D 散步（/walk）主程式：載入真實地圖與動物資料，把動物放進各館區，啟動畫面與操作。
+   場景在 walk-world.js、動物在 walk-actors.js、玩家在 walk-player.js、介面在 walk-ui.js。
+   網址：#z=館區代號 直接走到某個館區；#lite=1 強制省電畫質。 */
+Zoo.boot(async function (animals) {
+  const $ = (id) => document.getElementById(id);
+  const fail = (msg) => { $("w-load").innerHTML = msg + '<p><a class="btn primary" href="/map">改用平面版逛動物園</a></p>'; $("w-load").classList.add("err"); };
+
+  // ---- 能不能跑 3D：沒有 WebGL 就退回平面版 ----
+  const probe = document.createElement("canvas");
+  if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) { fail("這台裝置沒有開啟 3D 繪圖功能，沒辦法走 3D 版。"); return; }
+  let lite = false;
+  try { lite = localStorage.getItem("zoo-walk-lite") === "1" || (navigator.deviceMemory && navigator.deviceMemory <= 2); } catch (e) { /* 忽略 */ }
+  if (Zoo.hashParams().lite === "1") lite = true;
+
+  let map;
+  try { map = await fetch("/js/walk-map.json?v=37").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  catch (e) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
+
+  const { zones } = Zones.assign(animals);
+  const zoneColors = {}, zoneInfo = {};
+  Zones.ZONES.forEach((z) => { zoneColors[z.key] = z.color; zoneInfo[z.key] = { name: z.name, ico: z.ico }; });
+
+  // ---- 3D 畫面引擎與場景 ----
+  const canvas = $("gl");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: "high-performance" });
+  const coarse = matchMedia("(any-pointer: coarse)").matches;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1 : coarse ? 1.5 : 1.8));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#cfe6f2");
+  scene.fog = new THREE.FogExp2(new THREE.Color("#d6ecde"), lite ? 0.0065 : 0.0042);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb27c, 1.35));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.55); sun.position.set(-120, 220, 90); scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.3, lite ? 450 : 700);
+
+  const world = WalkWorld.create(map, scene, { lite, big: !lite && !coarse, trees: lite ? 0.45 : coarse ? 0.65 : 1, zoneColors, zoneInfo });
+
+  // ---- 把動物放進館區：OSM 標了位置的放真實位置，其餘沿步道排 ----
+  const placedAt = []; // 已放的位置（避免兩隻太近）
+  const entries = [];
+  const used = new Set();
+  const norm = (s) => String(s || "").replace(/[（(].*?[）)]/g, "").trim();
+  map.zoneOrder.forEach((key) => {
+    const zone = zones.find((z) => z.key === key); if (!zone) return;
+    const zm = map.zones[key];
+    const list = zone.list.filter((a) => !used.has(a.id)).sort((x, y) => (y.thumb ? 1 : 0) - (x.thumb ? 1 : 0));
+    const slots = zm.slots.slice();
+    // 1) 真實展示點：名字對得上的動物放到原本的位置
+    zm.pins.forEach((pin) => {
+      const a = list.find((q) => !used.has(q.id) && (norm(q.nameClean).includes(pin.n) || (pin.n.length >= 2 && pin.n.includes(norm(q.nameClean)))));
+      if (!a) return;
+      used.add(a.id);
+      entries.push({ a, x: pin.x, z: pin.z, ang: world.dirToPath(pin.x, pin.z), zone: key });
+      placedAt.push([pin.x, pin.z]);
+    });
+    // 2) 其他動物排進沿步道的位置，離真實展示點太近的位置不用
+    const free = slots.filter((s) => placedAt.every((p) => Math.hypot(p[0] - s[0], p[1] - s[1]) > 7));
+    list.filter((a) => !used.has(a.id)).slice(0, free.length).forEach((a, i) => {
+      used.add(a.id);
+      entries.push({ a, x: free[i][0], z: free[i][1], ang: free[i][2], zone: key });
+    });
+  });
+  entries.forEach((e) => { world.markAvoid(e.x, e.z, 3.6); world.markAvoid(e.x + Math.sin(e.ang) * 2.6, e.z + Math.cos(e.ang) * 2.6, 2.4); });
+  world.plantTrees();
+
+  const actors = WalkActors.create(scene, world, (id) => !!Progress.get().seen[id]);
+  entries.forEach((e) => actors.add(e));
+
+  const player = WalkPlayer.create(scene, camera, canvas, world);
+  const wantZone = Zoo.hashParams().z;
+  const zm = wantZone && map.zones[wantZone];
+  const face = (x0, z0, x1, z1) => Math.atan2(x1 - x0, -(z1 - z0));
+  if (zm) { const s = zm.slots[0] || zm.c; player.teleport(s[0], s[1], face(s[0], s[1], zm.c[0], zm.c[1])); }
+  else { // 從遊客中心前面出發，面向熊貓館
+    const v = map.landmarks.find((l) => l.k === "visitor") || { x: map.start[0], z: map.start[1] }, t = map.zones.panda.c;
+    player.teleport(v.x, v.z, face(v.x, v.z, t[0], t[1]));
+  }
+
+  const ui = WalkUI.create({ map, zones, world, player, actors, animals });
+
+  // ---- 按鈕與鍵盤 ----
+  $("w-view").onclick = () => player.toggleView();
+  $("w-grade").onclick = () => $("gradebtn").click();
+  const drawGrade = () => { $("w-grade").textContent = { low: "🌱", mid: "🌿", high: "🌳" }[Zoo.grade()] + " " + Zoo.GRADES[Zoo.grade()]; };
+  document.addEventListener("zoo-grade", drawGrade); drawGrade();
+  addEventListener("keydown", (e) => {
+    if (ui.open) return;
+    if (e.code === "KeyV") player.toggleView();
+    else if (e.code === "KeyM") ui.openMap();
+    else if ((e.code === "KeyE" || e.code === "Enter" || e.code === "Space") && cur) { e.preventDefault(); ui.openCard(cur); }
+  });
+  $("w-act").onclick = () => { if (cur) ui.openCard(cur); };
+  document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName === "BUTTON") e.preventDefault(); }, true);
+
+  // ---- 手機搖桿與跑步鈕 ----
+  const stick = $("w-stick"), knob = stick.firstElementChild;
+  let sid = null;
+  const moveStick = (e) => {
+    const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2 - 14;
+    let dx = e.clientX - cx, dy = e.clientY - cy; const d = Math.hypot(dx, dy);
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    knob.style.transform = "translate(" + dx + "px," + dy + "px)";
+    player.input.x = dx / R; player.input.y = -dy / R;
+  };
+  stick.addEventListener("pointerdown", (e) => { sid = e.pointerId; stick.setPointerCapture(sid); moveStick(e); });
+  stick.addEventListener("pointermove", (e) => { if (e.pointerId === sid) moveStick(e); });
+  const stickEnd = (e) => { if (e.pointerId !== sid) return; sid = null; knob.style.transform = ""; player.input.x = player.input.y = 0; };
+  stick.addEventListener("pointerup", stickEnd); stick.addEventListener("pointercancel", stickEnd);
+  const run = $("w-run");
+  run.addEventListener("pointerdown", () => { player.input.run = !player.input.run; run.classList.toggle("on", player.input.run); });
+  $("w-hint").textContent = coarse ? "左下搖桿走路，手指在畫面上拖曳轉視角，走到立牌旁按「看看」" : "WASD 走路、方向鍵左右轉、滑鼠拖曳看四周、Shift 跑、E 看動物、V 換視角、M 地圖";
+  setTimeout(() => $("w-hint").classList.add("fade"), 9000);
+
+  // ---- 每一格的更新 ----
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  addEventListener("resize", resize); resize();
+  let cur = null, last = performance.now(), t = 0, shown = false;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt;
+    player.update(dt);
+    actors.update(player.x, player.z, dt, t);
+    world.tick(dt, camera.position);
+    cur = player.paused ? null : actors.nearest(player.x, player.z, 5.5);
+    ui.prompt(cur);
+    ui.setZone(world.zoneIdxAt(player.x, player.z));
+    ui.drawMini(dt);
+    renderer.render(scene, camera);
+    if (!shown) { shown = true; $("w-load").hidden = true; document.documentElement.dataset.walk = "ready"; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.__walk = { player, world, actors, ui, entries, renderer }; // 自動測試與除錯用
+});
