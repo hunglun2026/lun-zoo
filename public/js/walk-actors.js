@@ -159,7 +159,8 @@ window.WalkActors = (function () {
     return [a.group === "insect" && /蝶|蛾/.test(n) ? "insect" : a.group, s, c, o];
   }
 
-  function create(scene, world, onSeenCheck) {
+  function create(scene, world, onSeenCheck, opts) {
+    const herdScale = opts && opts.herd != null ? opts.herd : 1; // 同伴數量倍率：省電模式 0、手機 0.5
     const entries = [];
     const root = new T.Group(); scene.add(root);
     let acc = 0, activeCount = 0;
@@ -189,6 +190,7 @@ window.WalkActors = (function () {
 
     function build(e) {
       const a = e.a, [kind, s, color, opt] = pickBuild(a), y = world.heightAt(e.x, e.z);
+      e.bp = [kind, s, color, opt];
       const o = new T.Group(); o.position.set(e.x, y, e.z);
       const fig = BUILD[kind](color, opt); fig.g.scale.setScalar(s * (e.scale || 1)); fig.g.rotation.y = e.ang;
       o.add(fig.g);
@@ -212,8 +214,25 @@ window.WalkActors = (function () {
     function dispose(e) {
       root.remove(e.obj);
       e.obj.traverse((q) => { if (q.material && q.material.map) q.material.map.dispose(); if (q.geometry && q.geometry.type === "PlaneGeometry") q.geometry.dispose(); });
-      e.obj = e.fig = e.ring = e.pl = e.face = null;
+      e.obj = e.fig = e.ring = e.pl = e.face = e.extras = null;
     }
+
+    // 同伴：走近（38 公尺內）才在動物旁邊多放幾隻同種的，看起來像一群；走遠就收掉，省繪製
+    const HERD = { mammal: 2, bird: 3, penguin: 4, flamingo: 4, giraffe: 1, elephant: 1, panda: 1, turtle: 1 };
+    function makeExtras(e) {
+      e.extras = [];
+      const [kind, s, color, opt] = e.bp, n = Math.round((HERD[kind] || 0) * herdScale);
+      for (let i = 0; i < n; i++) {
+        const f = BUILD[kind](color, opt), a = e.ang + Math.PI + (Math.random() - 0.5) * 2.6, r = 1.8 + Math.random() * 2.2;
+        const dx = Math.sin(a) * r, dz = Math.cos(a) * r;
+        f.g.scale.setScalar(s * (e.scale || 1) * (0.72 + Math.random() * 0.22));
+        f.g.position.set(dx, world.heightAt(e.x + dx, e.z + dz) - world.heightAt(e.x, e.z), dz);
+        f.g.rotation.y = Math.random() * 6.283;
+        f.g.traverse((q) => { if (q.isMesh && q.material.isMeshLambertMaterial) q.castShadow = true; });
+        e.obj.add(f.g); e.extras.push({ fig: f, ph: Math.random() * 20 });
+      }
+    }
+    function dropExtras(e) { e.extras.forEach((x) => e.obj.remove(x.fig.g)); e.extras = null; }
 
     function update(px, pz, dt, t) {
       acc += dt;
@@ -227,8 +246,11 @@ window.WalkActors = (function () {
         }
       }
       for (const e of entries) {
-        if (!e.obj || !e.near) continue;
+        if (!e.obj) continue;
+        if (!e.near) { if (e.extras) dropExtras(e); continue; }
+        if (!e.extras) makeExtras(e);
         e.fig.anim(t + e.phase);
+        for (const x of e.extras) x.fig.anim(t + x.ph);
         const d = Math.hypot(e.x - px, e.z - pz), want = d < 6 ? 1.12 + Math.sin(t * 5) * 0.06 : 1;
         e.ring.scale.setScalar(2.1 * want);
       }

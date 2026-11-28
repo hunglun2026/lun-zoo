@@ -8,8 +8,8 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" as="font" type="font/woff2" href="/fonts/zoo-sans-0-9ab065dd.woff2" crossorigin>
-<link rel="stylesheet" href="/css/style.css?v=38">
-<link rel="stylesheet" href="/css/walk.css?v=38">
+<link rel="stylesheet" href="/css/style.css?v=42">
+<link rel="stylesheet" href="/css/walk.css?v=42">
 <link rel="canonical" href="https://zoo.hunglun.com/walk">
 </head>
 <body data-page="walk">
@@ -21,15 +21,16 @@
       <a class="w-btn" href="/home" aria-label="離開 3D 逛動物園">← <span>離開</span></a>
       <div class="w-where"><b id="w-zone" class="zy">🚶 園區步道</b><small id="w-count"></small></div>
       <div class="w-tools">
-        <button class="w-btn" id="w-map" type="button" aria-label="全園地圖">🗺️ <span>地圖</span></button>
-        <button class="w-btn" id="w-quest" type="button">⭐ <span id="w-qtxt">任務</span></button>
-        <button class="w-btn" id="w-view" type="button" aria-label="換視角">👁 <span>視角</span></button>
+        <button class="w-btn" id="w-map" type="button" aria-label="全園地圖" title="全園地圖（M）">🗺️ <span>地圖</span></button>
+        <button class="w-btn" id="w-quest" type="button" title="今日探險任務">⭐ <span id="w-qtxt">任務</span></button>
+        <button class="w-btn" id="w-view" type="button" aria-label="換視角" title="換視角（V）">👁 <span>視角</span></button>
         <button class="w-btn" id="w-grade" type="button"></button>
       </div>
     </div>
     <canvas id="w-mini" width="240" height="190" aria-label="小地圖，點一下開全園地圖"></canvas>
     <button class="w-act" id="w-act" type="button" hidden></button>
     <div class="w-stick" id="w-stick" aria-label="搖桿"><i></i></div>
+    <button class="w-jump" id="w-jump" type="button" aria-label="跳躍">跳</button>
     <button class="w-run" id="w-run" type="button" aria-label="跑步">跑</button>
     <p class="w-hint" id="w-hint"></p>
     <p class="w-credit">地圖 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者（ODbL）、高程 Copernicus DEM（經 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>）</p>
@@ -39,19 +40,21 @@
     <dialog id="w-qdlg"><div class="dlg-in" id="w-qbody"></div></dialog>
   </div>
 </main>
-<script src="/js/data.js?v=38"></script>
-<script src="/js/layout.js?v=38"></script>
-<script src="/js/fx.js?v=38"></script>
-<script src="/js/speak.js?v=38"></script>
-<script src="/js/zhuyin.js?v=38"></script>
-<script src="/js/progress.js?v=38"></script>
-<script src="/js/guide.js?v=38"></script>
-<script src="/js/zones.js?v=38"></script>
-<script src="/js/vendor/three.min.js?v=38"></script>
-<script src="/js/walk-world.js?v=38"></script>
-<script src="/js/walk-actors.js?v=38"></script>
-<script src="/js/walk-player.js?v=38"></script>
-<script src="/js/walk-ui.js?v=38"></script>
-<script src="/js/p-walk.js?v=38"></script>
+<script src="/js/data.js?v=42"></script>
+<script src="/js/layout.js?v=42"></script>
+<script src="/js/fx.js?v=42"></script>
+<script src="/js/speak.js?v=42"></script>
+<script src="/js/zhuyin.js?v=42"></script>
+<script src="/js/progress.js?v=42"></script>
+<script src="/js/guide.js?v=42"></script>
+<script src="/js/zones.js?v=42"></script>
+<script src="/js/vendor/three.min.js?v=42"></script>
+<script src="/js/walk-world.js?v=42"></script>
+<script src="/js/walk-actors.js?v=42"></script>
+<script src="/js/walk-player.js?v=42"></script>
+<script src="/js/walk-crowd.js?v=42"></script>
+<script src="/js/walk-keeper.js?v=42"></script>
+<script src="/js/walk-ui.js?v=42"></script>
+<script src="/js/p-walk.js?v=42"></script>
 </body>
 </html>

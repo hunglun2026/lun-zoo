@@ -15,10 +15,11 @@ window.WalkUI = (function () {
     const ext = world.extent, EW = ext.X1 - ext.X0, EH = ext.Z1 - ext.Z0;
     const placed = new Set(actors.entries.map((e) => e.a.id));
     const seenOf = () => Progress.get().seen;
+    let getMarker; // 保育員餵食的位置（由 setMarker 提供）
 
     // ---- 今天的探險紀錄與任務（存在這台裝置，隔天重來）----
-    let st = { day: today(), found: {}, zones: {} };
-    try { const s = JSON.parse(localStorage.getItem(QKEY) || "null"); if (s && s.day === st.day) st = s; } catch (e) { /* 無痕模式 */ }
+    let st = { day: today(), found: {}, zones: {}, fed: {} };
+    try { const s = JSON.parse(localStorage.getItem(QKEY) || "null"); if (s && s.day === st.day) st = Object.assign(st, s); } catch (e) { /* 無痕模式 */ }
     const save = () => { try { localStorage.setItem(QKEY, JSON.stringify(st)); } catch (e) { /* 忽略 */ } };
     const byId = Object.fromEntries(animals.map((a) => [a.id, a]));
     const pool = actors.entries.map((e) => e.a);
@@ -33,8 +34,10 @@ window.WalkUI = (function () {
       { id: "zones", text: "逛 3 個不同的館區", need: 3, zone: true },
     ].filter((q) => q.zone || pool.filter(q.test).length >= q.need + 2);
     const seed = +today().replace(/-/g, "");
-    const quests = TPL.map((q, i) => [q, (Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1]).sort((a, b) => a[1] - b[1]).slice(0, 3).map((x) => x[0]);
-    const progress = (q) => q.zone ? Math.min(q.need, Object.keys(st.zones).length) : Math.min(q.need, Object.keys(st.found).filter((id) => byId[id] && q.test(byId[id])).length);
+    const FEED = { id: "feed", text: "點動物，看 1 次保育員餵食", need: 1, feed: true };
+    const others = TPL.map((q, i) => [q, (Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1]).sort((a, b) => a[1] - b[1]).slice(0, 2).map((x) => x[0]);
+    const quests = [FEED].concat(others); // 每天一定有「看餵食」，另外兩個隨機
+    const progress = (q) => q.feed ? Math.min(q.need, Object.keys(st.fed).length) : q.zone ? Math.min(q.need, Object.keys(st.zones).length) : Math.min(q.need, Object.keys(st.found).filter((id) => byId[id] && q.test(byId[id])).length);
     const doneCount = () => quests.filter((q) => progress(q) >= q.need).length;
     function drawQuestChip() { $("w-qtxt").textContent = "任務 " + doneCount() + "/" + quests.length; }
 
@@ -88,14 +91,40 @@ window.WalkUI = (function () {
         (a.dietInfo ? '<span class="chip">' + a.dietInfo.emoji + " " + esc(a.dietInfo.name) + "</span>" : "") + cons + "</p>" +
         '<p class="zy" id="wc-say">' + esc(low ? a.simple : (a.feature1 || a.simple)) + esc(Zoo.confuseNote(a)) + "</p>" +
         '<p class="w-card-stamp">' + (first ? "🎉 新發現！已蓋進你的探險護照" : "✅ 護照上已經有牠了") + "</p>" +
-        '<p><a class="btn primary" href="/animals#' + encodeURIComponent(a.id) + '">看完整介紹</a></p></div></div>';
+        '<p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="wc-more">看完整介紹</button><button class="btn" id="wc-feed">🧑‍🌾 看保育員餵食</button></p></div></div>';
       $("wc-ph").append(photo(a, 0));
       $("wc-name").append(Speak.btn(() => [[a.nameClean + "。" + (low ? a.simple : (a.feature1 || a.simple)), $("wc-say")]], "念給我聽"));
       $("wc-x").onclick = () => dlg.close();
+      $("wc-more").onclick = () => detail(e);
+      $("wc-feed").onclick = () => { dlg.close(); setTimeout(() => api.requestFeed && api.requestFeed(e), 0); };
       player.paused = true;
       dlg.showModal();
       if (first && Fx.isOn()) Fx.right();
       drawCount(); drawQuestChip(); checkDone();
+    }
+    // 完整介紹直接在卡片裡看，不跳到別的網頁；每一段有喇叭，照片可以看多張
+    const fact = (title, text) => (text && text.trim() ? '<div class="fact"><h4>' + title + "</h4><p>" + esc(text.trim()) + "</p></div>" : "");
+    function detail(e) {
+      const a = e.a, vid = Zoo.youtubeEmbed(a.videos);
+      body.innerHTML =
+        '<div class="dlg-bar"><button class="btn" id="wd-back">← 回簡短介紹</button><button class="btn" id="wd-x">繼續散步 ✕</button></div>' +
+        '<h2 id="wd-name" style="margin:0 0 6px"><span class="zy">' + esc(a.nameClean) + "</span></h2>" +
+        "<p>" + esc(a.name_en || "") + (a.name_latin ? "（<i>" + esc(a.name_latin) + "</i>）" : "") + "</p>" +
+        '<div class="gallery" id="wd-gal"></div>' +
+        '<div class="fact" style="background:var(--orange-l)"><h4>一句話認識牠</h4><p class="zy">' + esc(a.simple) + "</p></div>" +
+        '<div class="facts">' + fact("長什麼樣子", a.feature) + fact("吃什麼", a.diet) + fact("住在哪裡", a.habitat) + fact("從哪裡來", a.distribution) +
+        fact("行為", a.behavior) + fact("面臨的危機", a.crisis) + fact("在動物園哪裡看到", a.location) + "</div>" +
+        (vid ? '<h3>🎬 影片</h3><iframe src="' + vid + '" title="' + esc(a.nameClean) + ' 影片" style="width:100%;aspect-ratio:16/9;border:0;border-radius:14px" loading="lazy" allowfullscreen></iframe>' : "") +
+        (a.voices.length ? "<h3>🔊 聲音</h3>" + a.voices.map((v) => "<p>" + esc(v.alt) + '<br><audio controls preload="none" src="' + esc(v.url) + '"></audio></p>').join("") : "") +
+        '<p style="font-size:.8rem;color:var(--ink2)">資料與照片來源：<a href="https://www.zoo.gov.tw/" target="_blank" rel="noopener">臺北市立動物園</a>。' + Zoo.creditLine(a) + "</p>";
+      const gal = $("wd-gal");
+      a.pics.slice(0, a.fallback ? 1 : 4).forEach((_, i) => gal.appendChild(photo(a, i)));
+      if (!a.pics.length) gal.appendChild(Zoo.placeholder(a, "xl"));
+      $("wd-name").append(Speak.btn(() => [[a.nameClean, $("wd-name")]], "念名字"));
+      body.querySelectorAll(".fact").forEach((f) => f.querySelector("h4").append(Speak.btn(() => [[f.querySelector("p").textContent, f]], "念這一段")));
+      $("wd-x").onclick = () => dlg.close();
+      $("wd-back").onclick = () => { dlg.close(); setTimeout(() => openCard(e), 0); };
+      dlg.scrollTop = 0; body.parentElement.scrollTop = 0;
     }
     dlg.addEventListener("close", () => { Speak.stop(); player.paused = false; promptE = null; });
     dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
@@ -105,11 +134,20 @@ window.WalkUI = (function () {
     function openQuests() {
       body2().innerHTML = '<div class="dlg-bar"><button class="btn" id="wq-x">關閉 ✕</button></div><h2 style="margin-top:0">⭐ 今天的探險任務</h2>' +
         '<p class="zy">邊逛邊找，完成三個任務就拿到今天的探險章。每天會換新任務。</p><ul class="w-quests">' +
-        quests.map((q) => { const n = progress(q), ok = n >= q.need; return '<li class="' + (ok ? "ok" : "") + '"><span class="zy">' + (ok ? "✅ " : "⬜ ") + esc(q.text) + "</span><b>" + n + " / " + q.need + "</b></li>"; }).join("") + "</ul>";
+        quests.map((q) => { const n = progress(q), ok = n >= q.need; return '<li class="' + (ok ? "ok" : "") + '"><span class="zy">' + (ok ? "✅ " : "⬜ ") + esc(q.text) + "</span><b>" + n + " / " + q.need + "</b></li>"; }).join("") + "</ul>" +
+        '<h3 style="margin:16px 0 4px">🏅 館區徽章</h3><p class="zy" style="margin:0 0 6px">在每個館區多認識動物：3 種得銅章，一半得銀章，全部看完得金章。</p><div class="w-badges">' + badgeHtml() + "</div>";
       $("wq-x").onclick = () => $("w-qdlg").close();
       player.paused = true; $("w-qdlg").showModal();
     }
     const body2 = () => $("w-qbody");
+    function badgeHtml() {
+      const s = seenOf();
+      return zones.map((z) => {
+        const all = z.list.filter((a) => placed.has(a.id)), n = all.filter((a) => s[a.id]).length, t = all.length;
+        const lv = !t ? 0 : n >= t ? 3 : n >= Math.ceil(t / 2) ? 2 : n >= Math.min(3, t) ? 1 : 0;
+        return '<div class="w-badge lv' + lv + '" style="--c:' + z.color + '"><i>' + (["", "🥉", "🥈", "🥇"][lv] || z.ico) + '</i><span class="zy">' + esc(z.name) + "</span><small>" + n + "/" + t + "</small></div>";
+      }).join("");
+    }
     $("w-qdlg").addEventListener("close", () => { player.paused = false; });
     function checkDone() {
       if (!allDoneShown && quests.length && doneCount() === quests.length) {
@@ -150,6 +188,11 @@ window.WalkUI = (function () {
           g.fillStyle = "#fff"; g.fillText(t, px, py + 1);
         });
       }
+      const mk = getMarker();
+      if (mk) { // 保育員餵食的位置：橘色圓點一閃一閃
+        const [mx, my] = toXY(mk.x, mk.z, c.width, c.height), rr = (big ? 9 : 6) * (1 + 0.25 * Math.sin(performance.now() / 180));
+        g.fillStyle = "#ff9d2e"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(mx, my, rr, 0, 6.283); g.fill(); g.stroke();
+      }
       const [qx, qy] = toXY(player.x, player.z, c.width, c.height), r = big ? 9 : 5;
       g.save(); g.translate(qx, qy); g.rotate(player.heading);
       g.fillStyle = "#e0342a"; g.strokeStyle = "#fff"; g.lineWidth = 2;
@@ -187,8 +230,28 @@ window.WalkUI = (function () {
     $("w-qdlg").addEventListener("click", (ev) => { if (ev.target === $("w-qdlg")) $("w-qdlg").close(); });
     $("w-map").onclick = openMap;
     mini.onclick = openMap;
+    // ---- 保育員餵食：只能看，不能自己餵 ----
+    getMarker = () => null; let hintT = 0;
+    function say(text) { const h = $("w-hint"); h.textContent = text; h.classList.remove("fade"); clearTimeout(hintT); hintT = setTimeout(() => h.classList.add("fade"), 8000); }
+    function feedDone(e) {
+      const a = e.a; st.fed[a.id] = Date.now(); save(); drawQuestChip();
+      const diet = (a.diet || "").trim(), food = diet.slice(0, 110);
+      body.innerHTML = '<div class="dlg-bar"><button class="btn" id="wf-x">繼續散步 ✕</button></div>' +
+        '<h2 style="margin:0 0 6px">🧑‍🌾 看完餵食了！</h2>' +
+        '<p class="zy" id="wf-say"><b>' + esc(a.nameClean) + "</b>" + (a.dietInfo ? "是" + esc(a.dietInfo.name) + "的動物。" : "。") + (food ? "牠平常吃：" + esc(food) + (diet.length > 110 ? "…" : "") : "") + "</p>" +
+        '<div class="fact" style="background:var(--orange-l)"><h4>為什麼不能自己餵？</h4><p class="zy">動物園的動物吃什麼、吃多少，都是保育員照計畫準備的。遊客亂餵，動物可能會生病，所以我們只在旁邊看。</p></div>' +
+        '<p style="font-size:.8rem;color:var(--ink2)">遊戲裡的餵食時間是示意，不是動物園真實的時刻表。</p>' +
+        '<p><button class="btn primary" id="wf-more">看看牠的介紹</button></p>';
+      $("wf-x").onclick = () => dlg.close();
+      $("wf-more").onclick = () => { dlg.close(); setTimeout(() => openCard(e), 0); };
+      body.querySelector("h2").append(Speak.btn(() => [[$("wf-say").textContent, $("wf-say")]], "念給我聽"));
+      player.paused = true; dlg.showModal();
+      if (Fx.isOn()) Fx.right();
+      checkDone();
+    }
     drawQuestChip(); drawCount();
-    return { setZone, prompt, openCard, drawMini, openMap, drawCount, placed, get open() { return dlg.open || bdlg.open || $("w-qdlg").open; } };
+    const api = { setZone, prompt, openCard, drawMini, openMap, drawCount, placed, say, feedDone, setMarker: (f) => { getMarker = f; }, fedIds: () => st.fed, requestFeed: null, get open() { return dlg.open || bdlg.open || $("w-qdlg").open; } };
+    return api;
   }
   return { create };
 })();

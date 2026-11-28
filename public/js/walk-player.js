@@ -4,7 +4,7 @@
 window.WalkPlayer = (function () {
   "use strict";
   const T = THREE;
-  const WALK = 6.2, RUN = 11, RADIUS = 0.55;
+  const WALK = 6.2, RUN = 12, RADIUS = 0.55, JUMP_V = 8.6, GRAV = 24; // 公尺／秒
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   function buildAvatar() {
@@ -23,7 +23,7 @@ window.WalkPlayer = (function () {
     [armL, armR].forEach((p) => add(new T.BoxGeometry(0.15, 0.55, 0.15), "#f2c9a0", 0, -0.25, 0, p));
     const sh = new T.Mesh(new T.CircleGeometry(0.6, 16), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.22, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.06; g.add(sh);
-    g.userData.limbs = { legL, legR, armL, armR };
+    g.userData.limbs = { legL, legR, armL, armR }; g.userData.sh = sh;
     return g;
   }
 
@@ -32,7 +32,7 @@ window.WalkPlayer = (function () {
     avatar.traverse((q) => { if (q.isMesh && q.material.isMeshLambertMaterial) q.castShadow = true; });
     const P = {
       x: 0, z: 0, y: 0, heading: 0, pitch: 0.42, dist: 9.5, fpv: false, paused: false,
-      input: { x: 0, y: 0, run: false }, moving: false, walked: 0, avatar,
+      input: { x: 0, y: 0, run: false, jump: false }, moving: false, jy: 0, vy: 0, vx: 0, vz: 0, walked: 0, avatar,
     };
     const keys = {};
     const camPos = new T.Vector3();
@@ -87,44 +87,59 @@ window.WalkPlayer = (function () {
       const len = Math.hypot(ix, iy);
       if (len > 1) { ix /= len; iy /= len; }
       const run = keys.ShiftLeft || keys.ShiftRight || P.input.run;
-      P.moving = len > 0.08;
+      const air = P.jy > 0.02;
+      // 速度有慣性：起步有加速、放開會滑一下；空中轉向比較慢
+      const fx = Math.sin(P.heading), fz = -Math.cos(P.heading), rx = Math.cos(P.heading), rz = Math.sin(P.heading);
+      const top = (run ? RUN : WALK) * Math.min(1, len);
+      const tvx = (fx * iy + rx * ix) / (len || 1) * top, tvz = (fz * iy + rz * ix) / (len || 1) * top;
+      const k = Math.min(1, dt * (air ? 2.2 : len > 0.08 ? 9 : 13));
+      P.vx += (tvx - P.vx) * k; P.vz += (tvz - P.vz) * k;
+      const spd = Math.hypot(P.vx, P.vz);
+      P.moving = spd > 0.5;
+      const dx = P.vx * dt, dz = P.vz * dt;
+      if (freeAt(P.x + dx, P.z)) P.x += dx; else P.vx = 0;
+      if (freeAt(P.x, P.z + dz)) P.z += dz; else P.vz = 0;
+      P.walked += Math.hypot(dx, dz);
       if (P.moving) {
-        const sp = (run ? RUN : WALK) * Math.min(1, len) * dt;
-        const fx = Math.sin(P.heading), fz = -Math.cos(P.heading), rx = Math.cos(P.heading), rz = Math.sin(P.heading);
-        const dx = (fx * iy + rx * ix) * sp, dz = (fz * iy + rz * ix) * sp;
-        if (freeAt(P.x + dx, P.z)) P.x += dx;
-        if (freeAt(P.x, P.z + dz)) P.z += dz;
-        P.walked += Math.hypot(dx, dz);
-        const want = Math.atan2(dx, -dz) ;           // 角色面向移動方向（模型正面是 +z，所以角度換算）
+        const want = Math.atan2(P.vx, -P.vz);        // 角色面向移動方向（模型正面是 +z，所以角度換算）
         let d = want - turn; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283;
         turn += d * Math.min(1, dt * 12);
-        phase += dt * (run ? 13 : 9);
+        phase += dt * (spd > WALK * 1.15 ? 13 : 9) * Math.min(1, spd / WALK);
       } else { phase += dt * 1.4; }
+      // 跳躍：在地上按空白鍵（或手機跳鈕）起跳，受重力落下
+      if (!P.paused && P.jy <= 0.001 && P.vy <= 0 && (keys.Space || P.input.jump)) { P.vy = JUMP_V; P.jy = 0.002; P.jumps = (P.jumps || 0) + 1; }
+      if (P.jy > 0.001 || P.vy > 0) { P.vy -= GRAV * dt; P.jy += P.vy * dt; if (P.jy <= 0) { P.jy = 0; P.vy = 0; } }
       const gy = world.heightAt(P.x, P.z);
-      P.y += (gy - P.y) * Math.min(1, dt * 14);
+      P.y += (gy - P.y) * Math.min(1, dt * (air ? 30 : 14));
+      const fvTarget = P.fpv ? 62 : 58 + (spd > WALK * 1.3 ? 9 : 0); // 衝刺時視野變寬，有速度感
+      camera.fov += (fvTarget - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix();
 
-      avatar.position.set(P.x, P.y, P.z);
+      avatar.position.set(P.x, P.y + P.jy, P.z);
+      const sh = avatar.userData.sh; sh.position.y = 0.06 - P.jy; sh.scale.setScalar(Math.max(0.5, 1 - P.jy * 0.18));
       avatar.rotation.y = Math.PI - turn;
-      const L = avatar.userData.limbs, sw = P.moving ? Math.sin(phase) * 0.7 : 0;
-      L.legL.rotation.x = sw; L.legR.rotation.x = -sw; L.armL.rotation.x = -sw * 0.8; L.armR.rotation.x = sw * 0.8;
+      const L = avatar.userData.limbs, lean = Math.min(1, spd / RUN), sw = P.moving ? Math.sin(phase) * (0.55 + 0.5 * lean) : 0;
+      if (P.jy > 0.03) { // 空中：腿一前一後、手臂往上
+        L.legL.rotation.x = -0.7; L.legR.rotation.x = 0.4; L.armL.rotation.x = -2.5; L.armR.rotation.x = -2.2;
+      } else { L.legL.rotation.x = sw; L.legR.rotation.x = -sw; L.armL.rotation.x = -sw * 0.8; L.armR.rotation.x = sw * 0.8; }
+      avatar.rotation.x = P.jy > 0.03 ? 0 : lean * 0.18;                             // 跑起來身體前傾
       avatar.children[0].position.y = 1.05 + (P.moving ? Math.abs(Math.sin(phase)) * 0.06 : Math.sin(phase) * 0.012);
 
       // ---- 鏡頭 ----
       const fwd = new T.Vector3(Math.sin(P.heading) * Math.cos(P.pitch), 0, -Math.cos(P.heading) * Math.cos(P.pitch));
       if (P.fpv) {
-        camera.position.set(P.x, P.y + 1.75, P.z);
-        camera.lookAt(P.x + fwd.x, P.y + 1.75 + Math.sin(P.pitch), P.z + fwd.z);
+        camera.position.set(P.x, P.y + P.jy + 1.75, P.z);
+        camera.lookAt(P.x + fwd.x, P.y + P.jy + 1.75 + Math.sin(P.pitch), P.z + fwd.z);
       } else {
         // 鏡頭不穿牆：從角色往鏡頭方向一步步看，碰到建築就停在牆前面
         let dist = P.dist;
         for (let k = 1; k <= 10; k++) { const d = (P.dist * k) / 10; if (world.typeAt(P.x - fwd.x * d, P.z - fwd.z * d) === 2) { dist = Math.max(1.6, d - 1.2); break; } }
         const tx = P.x - fwd.x * dist, tz = P.z - fwd.z * dist;
-        let ty = P.y + 1.7 + Math.sin(P.pitch) * dist;
+        let ty = P.y + P.jy * 0.6 + 1.7 + Math.sin(P.pitch) * dist;
         ty = Math.max(ty, world.heightAt(tx, tz) + 1.0);
         const target = new T.Vector3(tx, ty, tz);
         if (camPos.y < -900) camPos.copy(target); else camPos.lerp(target, Math.min(1, dt * 9));
         camera.position.copy(camPos);
-        camera.lookAt(P.x, P.y + 1.5, P.z);
+        camera.lookAt(P.x, P.y + P.jy * 0.6 + 1.5, P.z);
       }
     };
     return P;

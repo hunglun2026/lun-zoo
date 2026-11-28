@@ -13,7 +13,7 @@ Zoo.boot(async function (animals) {
   if (Zoo.hashParams().lite === "1") lite = true;
 
   let map;
-  try { map = await fetch("/js/walk-map.json?v=38").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  try { map = await fetch("/js/walk-map.json?v=42").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   catch (e) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
 
   const { zones } = Zones.assign(animals);
@@ -77,7 +77,7 @@ Zoo.boot(async function (animals) {
     q.receiveShadow = true;
     if (q !== world.terrain && !q.material.polygonOffset) q.castShadow = true;
   });
-  const actors = WalkActors.create(scene, world, (id) => !!Progress.get().seen[id]);
+  const actors = WalkActors.create(scene, world, (id) => !!Progress.get().seen[id], { herd: lite ? 0 : coarse ? 0.5 : 1 });
   entries.forEach((e) => actors.add(e));
 
   const player = WalkPlayer.create(scene, camera, canvas, world);
@@ -85,12 +85,16 @@ Zoo.boot(async function (animals) {
   const zm = wantZone && map.zones[wantZone];
   const face = (x0, z0, x1, z1) => Math.atan2(x1 - x0, -(z1 - z0));
   if (zm) { const s = zm.slots[0] || zm.c; player.teleport(s[0], s[1], face(s[0], s[1], zm.c[0], zm.c[1])); }
-  else { // 從遊客中心前面出發，面向熊貓館
-    const v = map.landmarks.find((l) => l.k === "visitor") || { x: map.start[0], z: map.start[1] }, t = map.zones.panda.c;
-    player.teleport(v.x, v.z, face(v.x, v.z, t[0], t[1]));
+  else { // 從動物園正門進來，面向園內（遊客中心與熊貓館的方向）
+    const v = map.landmarks.find((l) => l.k === "visitor") || { x: map.start[0] + 60, z: map.start[1] };
+    player.teleport(map.start[0], map.start[1], face(map.start[0], map.start[1], v.x, v.z));
   }
 
   const ui = WalkUI.create({ map, zones, world, player, actors, animals });
+  const keeper = WalkKeeper.create(scene, world, actors, player, { say: ui.say, watched: ui.feedDone });
+  ui.requestFeed = (e) => keeper.feed(e);
+  ui.setMarker(keeper.marker);
+  const crowd = WalkCrowd.create(scene, map, world, { count: lite ? 50 : coarse ? 100 : 170, shadow: shadowOn });
 
   // ---- 按鈕與鍵盤 ----
   $("w-view").onclick = () => player.toggleView();
@@ -101,7 +105,7 @@ Zoo.boot(async function (animals) {
     if (ui.open) return;
     if (e.code === "KeyV") player.toggleView();
     else if (e.code === "KeyM") ui.openMap();
-    else if ((e.code === "KeyE" || e.code === "Enter" || e.code === "Space") && cur) { e.preventDefault(); ui.openCard(cur); }
+    else if ((e.code === "KeyE" || e.code === "Enter") && cur) { e.preventDefault(); ui.openCard(cur); }
   });
   $("w-act").onclick = () => { if (cur) ui.openCard(cur); };
   document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName === "BUTTON") e.preventDefault(); }, true);
@@ -122,7 +126,10 @@ Zoo.boot(async function (animals) {
   stick.addEventListener("pointerup", stickEnd); stick.addEventListener("pointercancel", stickEnd);
   const run = $("w-run");
   run.addEventListener("pointerdown", () => { player.input.run = !player.input.run; run.classList.toggle("on", player.input.run); });
-  $("w-hint").textContent = coarse ? "左下搖桿走路，手指在畫面上拖曳轉視角，走到立牌旁按「看看」" : "WASD 走路、方向鍵左右轉、滑鼠拖曳看四周、Shift 跑、E 看動物、V 換視角、M 地圖";
+  const jb = $("w-jump");
+  jb.addEventListener("pointerdown", (e) => { e.preventDefault(); player.input.jump = true; });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((n) => jb.addEventListener(n, () => { player.input.jump = false; }));
+  $("w-hint").textContent = coarse ? "左下搖桿走路，右邊「跳」鈕跳起來，手指在畫面上拖曳轉視角" : "WASD 走路、Shift 跑、空白鍵跳、滑鼠拖曳看四周、E 看動物、V 換視角、M 地圖";
   setTimeout(() => $("w-hint").classList.add("fade"), 9000);
 
   // ---- 每一格的更新 ----
@@ -137,6 +144,8 @@ Zoo.boot(async function (animals) {
     player.update(dt);
     actors.update(player.x, player.z, dt, t);
     world.tick(dt, camera.position);
+    keeper.update(dt, t);
+    crowd.update(dt);
     if (shadowOn) { // 光源位置對齊 4 公尺格，影子邊緣才不會閃動
       const gx = Math.round(player.x / 4) * 4, gz = Math.round(player.z / 4) * 4;
       sun.target.position.set(gx, player.y, gz); sun.position.set(gx + SUN_OFF.x, player.y + SUN_OFF.y, gz + SUN_OFF.z);
@@ -150,5 +159,5 @@ Zoo.boot(async function (animals) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  window.__walk = { player, world, actors, ui, entries, renderer }; // 自動測試與除錯用
+  window.__walk = { player, world, actors, ui, entries, renderer, keeper }; // 自動測試與除錯用
 });
