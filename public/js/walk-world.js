@@ -111,16 +111,25 @@ window.WalkWorld = (function () {
         if (pip(b.p, G.x0 + (i + 0.5) * G.cell, G.z0 + (j + 0.5) * G.cell)) padGrid[j * G.w + i] = bi;
       }
     });
-    function heightAt(x, z) {
+    function rawH(x, z) {
       const i = gi(x), j = gj(z);
       if (i >= 0 && j >= 0 && i < G.w && j < G.h) { const p = padGrid[j * G.w + i]; if (p >= 0) return pads[p]; }
       return baseH(x, z);
+    }
+    // 對外的高度：直接讀「畫出來的那張地形網格」（照三角形算），角色、步道、樹、建築才不會跟地面對不上而陷進去
+    let GH = null, GX = 0, GZ = 0, GSX = 1, GSZ = 1;
+    function heightAt(x, z) {
+      if (!GH) return rawH(x, z);
+      const u = Math.max(0, Math.min(GSX - 1e-6, ((x - X0) / W) * GSX)), v = Math.max(0, Math.min(GSZ - 1e-6, ((z - Z0) / H) * GSZ));
+      const i = Math.floor(u), j = Math.floor(v), fx = u - i, fy = v - j, w = GSX + 1;
+      const ha = GH[j * w + i], hd = GH[j * w + i + 1], hb = GH[(j + 1) * w + i], hc = GH[(j + 1) * w + i + 1];
+      return fx + fy <= 1 ? ha + (hd - ha) * fx + (hb - ha) * fy : hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fy);
     }
 
     // ---- 水位：每個水池取邊界最低高度 ----
     const lakes = map.water.map((w) => {
       let lv = Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-      w.p.forEach(([x, z]) => { lv = Math.min(lv, heightAt(x, z)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
+      w.p.forEach(([x, z]) => { lv = Math.min(lv, rawH(x, z)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
       return { p: w.p, level: lv - 0.15, x0, x1, z0, z1 };
     });
     const lakeAt = (x, z) => lakes.find((l) => x >= l.x0 && x <= l.x1 && z >= l.z0 && z <= l.z1 && pip(l.p, x, z));
@@ -155,13 +164,16 @@ window.WalkWorld = (function () {
     const tg = new T.PlaneGeometry(W, H, SX, SZ);
     tg.rotateX(-Math.PI / 2);
     const tp = tg.attributes.position;
-    for (let i = 0; i < tp.count; i++) {
-      const x = tp.getX(i) + (X0 + X1) / 2, z = tp.getZ(i) + (Z0 + Z1) / 2;
-      let y = heightAt(x, z);
+    const gh = new Float32Array((SX + 1) * (SZ + 1));
+    for (let j = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++) {
+      const x = X0 + (i * W) / SX, z = Z0 + (j * H) / SZ;
+      let y = rawH(x, z);
       const lk = lakeAt(x, z);
       if (lk) y = Math.min(y, lk.level - 0.8);
-      tp.setY(i, y);
+      gh[j * (SX + 1) + i] = y;
     }
+    GH = gh; GSX = SX; GSZ = SZ;
+    for (let i = 0; i < tp.count; i++) tp.setY(i, gh[i]); // PlaneGeometry 的頂點順序就是一列一列由西到東
     tg.translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
     tg.computeVertexNormals();
     const terrain = new T.Mesh(tg, new T.MeshLambertMaterial({ map: groundTex }));
@@ -180,7 +192,7 @@ window.WalkWorld = (function () {
       map.paths.forEach((pa) => {
         const pts = [];
         for (let i = 0; i < pa.p.length - 1; i++) {
-          const [ax, az] = pa.p[i], [bx, bz] = pa.p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2.5));
+          const [ax, az] = pa.p[i], [bx, bz] = pa.p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.2));
           for (let k = 0; k < n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
         }
         pts.push(pa.p[pa.p.length - 1]);
@@ -214,9 +226,9 @@ window.WalkWorld = (function () {
       const wall = zk ? new T.Color(zoneColors[zk] || "#cccccc").lerp(new T.Color("#ffffff"), 0.72) : new T.Color(WALLS[idx % WALLS.length]);
       const roof = zk ? shade(zoneColors[zk] || "#888888", 0.85) : new T.Color(ROOFS[idx % ROOFS.length]);
       let geo;
-      try { geo = new T.ExtrudeGeometry(new T.Shape(pts), { depth: b.h + 0.6, bevelEnabled: false }); } catch (e) { return; }
+      try { geo = new T.ExtrudeGeometry(new T.Shape(pts), { depth: b.h + 1.6, bevelEnabled: false }); } catch (e) { return; }
       geo.rotateX(-Math.PI / 2);
-      geo.translate(0, lo - 0.6, 0);
+      geo.translate(0, lo - 1.6, 0);
       const nor = geo.attributes.normal, uv = geo.attributes.uv, col = new Float32Array(nor.count * 3);
       for (let i = 0; i < nor.count; i++) {
         const top = nor.getY(i) > 0.5, c = top ? roof : wall;

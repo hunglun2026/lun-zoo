@@ -9,6 +9,37 @@ window.Speak = (function () {
   const RATE = { low: 0.85, mid: 1, high: 1.1 };
   let zh = null, en = null, noZh = false, token = 0, autoOn = false;
 
+  // ---- 預先產好的自然語音（Gemini TTS 離線產成 m4a 靜態檔，網站裡不放任何密碼）----
+  // 檔名由「要念的文字」算出，文字一改就對不上，會自動退回瀏覽器朗讀，不會念錯。沒有音檔的文字照舊用瀏覽器念
+  const VQ = (document.currentScript && document.currentScript.src.split("?")[1]) || "";
+  let clips = null, clipsP = null, clipStop = null;
+  function hashText(s) { // 兩組 FNV-1a 32 位元湊成 16 碼十六進位（scripts/build-narration.py 用同一套）
+    let a = 0x811c9dc5, b = 0x9dc5811c;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x01000193) >>> 0; }
+    return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+  }
+  function loadClips() {
+    if (!clipsP) {
+      clipsP = typeof Audio === "undefined" || typeof fetch === "undefined" ? Promise.resolve(null)
+        : fetch("/audio/manifest.json?" + VQ).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+          clips = new Set((j && j.keys) || []);
+          document.querySelectorAll(".spk").forEach(drawBtn);
+        });
+    }
+    return clipsP;
+  }
+  function playClip(key) { // 回 true＝念完了（或被停掉）；false＝沒播起來，改用瀏覽器朗讀
+    return new Promise((done) => {
+      const a = new Audio("/audio/v1/" + key + ".m4a");
+      let started = false;
+      clipStop = () => { a.pause(); clipStop = null; done(true); };
+      a.onplaying = () => { started = true; };
+      a.onended = () => { clipStop = null; done(true); };
+      a.onerror = () => { clipStop = null; done(started); };
+      a.play().catch(() => { clipStop = null; done(false); });
+    });
+  }
+
   // 挑聲音：台灣中文優先，其次其他中文（排除粵語）；名字有 Natural／Online／Google 的通常比較自然
   const score = (v) => (/natural|online|google/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
   const best = (list) => list.sort((a, b) => score(b) - score(a))[0] || null;
@@ -38,6 +69,7 @@ window.Speak = (function () {
 
   function stop() {
     token++;
+    if (clipStop) clipStop();
     if (has) speechSynthesis.cancel();
     document.querySelectorAll(".reading").forEach((e) => e.classList.remove("reading"));
     document.querySelectorAll(".spk.on").forEach((b) => b.classList.remove("on"));
@@ -65,7 +97,14 @@ window.Speak = (function () {
       const s = lang === "en" ? String(text || "").trim() : clean(text);
       if (!s) continue;
       if (elx) elx.classList.add("reading");
-      for (const part of lang === "en" ? [s] : sentences(s)) {
+      let played = false;
+      if (lang !== "en") {
+        await loadClips();
+        if (my !== token) return;
+        const key = clips && hashText(s);
+        if (key && clips.has(key)) played = await playClip(key);
+      }
+      if (!played) for (const part of lang === "en" ? [s] : sentences(s)) {
         if (my !== token) return;
         await utter(part, lang);
       }
@@ -76,12 +115,13 @@ window.Speak = (function () {
   }
 
   function drawBtn(b) {
-    const off = !has || noZh;
+    const off = (!has || noZh) && !(clips && clips.size); // 有預先產好的音檔，就算裝置沒中文語音也能念
     b.disabled = off && b.dataset.lang !== "en";
     if (b.dataset.lang === "en") b.hidden = !has || !en;
     b.title = off ? "這台裝置沒有中文語音，沒辦法朗讀" : b.dataset.label;
   }
   function btn(getItems, label, lang) {
+    loadClips();
     const b = document.createElement("button");
     b.type = "button";
     b.className = "spk";
@@ -102,7 +142,7 @@ window.Speak = (function () {
 
   addEventListener("pagehide", stop);
   return {
-    say, stop, btn, clean,
+    say, stop, btn, clean, hashText,
     ok: () => has && !noZh,
     auto: (on) => { if (on !== undefined) autoOn = on; return autoOn; },
   };

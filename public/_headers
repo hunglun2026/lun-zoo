@@ -5,6 +5,9 @@
 /img/thumbs/*
   Cache-Control: public, max-age=31536000, immutable
 # CSS／JS 網址帶 ?v=N（改了要全站升版）；JSON 清單沒升版也最晚隔天生效
+# 預先產好的旁白音檔：檔名是「要念的文字」的雜湊，文字變了檔名就變，可以快取一年
+/audio/v1/*
+  Cache-Control: public, max-age=31536000, immutable
 /css/*
   Cache-Control: public, max-age=86400
 /js/*

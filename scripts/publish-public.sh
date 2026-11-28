@@ -19,7 +19,7 @@ cd "$STG/repo"
 git ls-files | grep -v '^\.github/' | xargs -r rm -f
 cd "$SRC"
 cp -r src public migrations package.json package-lock.json wrangler.jsonc README.md .gitignore animals.csv "$STG/repo/"
-mkdir -p "$STG/repo/scripts"; cp scripts/*.ts scripts/*.py scripts/*.sh "$STG/repo/scripts/"
+mkdir -p "$STG/repo/scripts"; cp scripts/*.ts scripts/*.py scripts/*.sh scripts/*.mjs "$STG/repo/scripts/" 2>/dev/null || cp scripts/*.ts scripts/*.py scripts/*.sh "$STG/repo/scripts/"
 mkdir -p "$STG/repo/data/osm"; cp data/osm/overpass-query.txt "$STG/repo/data/osm/"   # ODbL：公開產生地圖檔用的查詢
 
 # 掃機密：prod 密鑰、Cloudflare／GitHub token 內容

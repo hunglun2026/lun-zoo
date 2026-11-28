@@ -70,7 +70,7 @@ window.WalkUI = (function () {
       const b = $("w-act");
       if (!e) { b.hidden = true; return; }
       b.hidden = false;
-      b.innerHTML = '<span class="zy">看看「' + esc(e.a.nameClean) + "」</span><kbd>E</kbd>";
+      b.innerHTML = '<span class="zy">看看「' + esc(e.a.nameClean) + "」</span><kbd>" + (matchMedia("(pointer: coarse)").matches ? "點" : "T") + "</kbd>";
     }
 
     // ---- 動物卡 ----

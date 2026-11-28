@@ -14,7 +14,7 @@ Zoo.boot(async function (animals, meta) {
 
   let map;
   for (let k = 0; k < 2 && !map; k++) {
-    try { map = await fetch("/js/walk-map.json?v=46").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    try { map = await fetch("/js/walk-map.json?v=47").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
   }
   if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
@@ -123,7 +123,7 @@ Zoo.boot(async function (animals, meta) {
     if (ui.open) return;
     if (e.code === "KeyV") player.toggleView();
     else if (e.code === "KeyM") ui.openMap();
-    else if ((e.code === "KeyE" || e.code === "Enter") && cur) { e.preventDefault(); ui.openCard(cur); }
+    else if ((e.code === "KeyT" || e.code === "Enter") && cur) { e.preventDefault(); ui.openCard(cur); }
   });
   $("w-act").onclick = () => { if (cur) ui.openCard(cur); };
   document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName === "BUTTON") e.preventDefault(); }, true);
@@ -147,7 +147,7 @@ Zoo.boot(async function (animals, meta) {
   const jb = $("w-jump");
   jb.addEventListener("pointerdown", (e) => { e.preventDefault(); player.input.jump = true; });
   ["pointerup", "pointercancel", "pointerleave"].forEach((n) => jb.addEventListener(n, () => { player.input.jump = false; }));
-  $("w-hint").textContent = coarse ? "左下搖桿走路，右邊「跳」鈕跳起來，手指在畫面上拖曳轉視角" : "WASD 走路、Shift 跑、空白鍵跳、滑鼠拖曳看四周、E 看動物、V 換視角、M 地圖";
+  $("w-hint").textContent = coarse ? "左下搖桿走路，「跑」鈕加速，「跳」鈕跳起來，手指在畫面空白處拖曳轉視角。走近動物會跳出黃色橫條，點一下就看動物" : "WASD 走路、Shift 跑、空白鍵跳、滑鼠拖曳看四周、T 看動物、V 換視角、M 地圖";
   setTimeout(() => $("w-hint").classList.add("fade"), 9000);
 
   // ---- 每一格的更新 ----

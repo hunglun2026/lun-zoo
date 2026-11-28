@@ -183,7 +183,7 @@ window.WalkActors = (function () {
           x.fillStyle = "#efe6d0"; x.fillRect(16, 26, 288, 150); x.drawImage(img, 16 + (288 - w) / 2, 26 + (150 - h) / 2, w, h);
         } else { x.fillStyle = a.groupInfo.color + "22"; x.fillRect(16, 26, 288, 150); x.font = "72px sans-serif"; x.textAlign = "center"; x.fillStyle = "#000"; x.fillText(a.groupInfo.emoji, 160, 125); }
         x.textAlign = "center"; x.fillStyle = "#2c2a24"; x.font = "700 " + (a.nameClean.length > 6 ? 34 : 42) + "px " + font; x.fillText(a.nameClean, 160, 218, 292);
-        x.font = "600 24px " + font; x.fillStyle = seen ? "#2f8f5b" : "#8a8372"; x.fillText(seen ? "✅ 看過了" : "走近按 E 看看", 160, 244);
+        x.font = "600 24px " + font; x.fillStyle = seen ? "#2f8f5b" : "#8a8372"; x.fillText(seen ? "✅ 看過了" : "走近按 T 看看", 160, 244);
         tex.needsUpdate = true;
       };
       draw(null);

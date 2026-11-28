@@ -10,17 +10,45 @@ window.WalkPlayer = (function () {
   function buildAvatar() {
     const g = new T.Group();
     const M = (c) => new T.MeshLambertMaterial({ color: c, flatShading: true });
-    const add = (geo, c, x, y, z, parent) => { const o = new T.Mesh(geo, M(c)); o.position.set(x, y, z); (parent || g).add(o); return o; };
-    add(new T.CapsuleGeometry(0.34, 0.5, 4, 10), "#e8873a", 0, 1.05, 0);              // 身體
-    add(new T.SphereGeometry(0.3, 12, 10), "#f2c9a0", 0, 1.78, 0);                      // 頭
-    add(new T.CylinderGeometry(0.62, 0.62, 0.05, 16), "#c8b27a", 0, 1.98, 0);          // 帽緣
-    add(new T.CylinderGeometry(0.3, 0.34, 0.26, 14), "#c8b27a", 0, 2.1, 0);            // 帽頂
-    add(new T.BoxGeometry(0.44, 0.52, 0.2), "#3f7f5a", 0, 1.1, -0.36);                  // 背包
-    add(new T.SphereGeometry(0.045, 6, 6), "#222", 0.11, 1.8, 0.27); add(new T.SphereGeometry(0.045, 6, 6), "#222", -0.11, 1.8, 0.27);
+    const add = (geo, c, x, y, z, parent, sc) => { const o = new T.Mesh(geo, M(c)); o.position.set(x, y, z); if (sc) o.scale.set(sc[0], sc[1], sc[2]); (parent || g).add(o); return o; };
+    const SKIN = "#f2c9a0", SHIRT = "#e8873a", PANTS = "#3b4a6b", SHOE = "#4a3427", HAIR = "#3a2a1e", HAT = "#c8b27a";
+    // 上半身整組（children[0]，走路時整組輕輕上下）；原點在腰上方 1.05 公尺，身高約 1.9 公尺
+    const up = new T.Group(); up.position.y = 1.05; g.add(up);
+    add(new T.CylinderGeometry(0.25, 0.21, 0.6, 14), SHIRT, 0, 0.1, 0, up, [1, 1, 0.62]);              // 上衣（肩寬腰窄、前後扁）
+    add(new T.CylinderGeometry(0.215, 0.215, 0.05, 14), "#5a4030", 0, -0.18, 0, up, [1, 1, 0.64]);     // 腰帶
+    add(new T.CylinderGeometry(0.075, 0.085, 0.1, 10), SKIN, 0, 0.44, 0, up);                          // 脖子
+    add(new T.BoxGeometry(0.36, 0.42, 0.16), "#3f7f5a", 0, 0.06, -0.22, up);                           // 背包
+    [-1, 1].forEach((sd) => add(new T.BoxGeometry(0.05, 0.5, 0.02), "#2d5a40", sd * 0.12, 0.1, 0.14, up)); // 背帶（從肩上繞到胸前）
+    // 頭：臉朝 +z
+    const head = new T.Group(); head.position.set(0, 0.64, 0); up.add(head);
+    add(new T.SphereGeometry(1, 18, 14), SKIN, 0, 0, 0, head, [0.2, 0.235, 0.21]);                     // 頭
+    [-1, 1].forEach((sd) => {
+      add(new T.SphereGeometry(0.05, 8, 8), SKIN, sd * 0.2, -0.01, 0, head, [0.6, 1, 0.9]);            // 耳朵
+      add(new T.SphereGeometry(0.036, 10, 8), "#ffffff", sd * 0.075, 0.02, 0.185, head, [1, 1.1, 0.5]);   // 眼白
+      add(new T.SphereGeometry(0.022, 8, 8), "#1f1a17", sd * 0.075, 0.02, 0.2, head, [1, 1.1, 0.6]);     // 眼珠
+      add(new T.BoxGeometry(0.07, 0.014, 0.02), HAIR, sd * 0.077, 0.075, 0.185, head);                   // 眉毛
+      add(new T.SphereGeometry(0.03, 8, 8), "#f0a090", sd * 0.12, -0.05, 0.16, head, [1, 0.7, 0.4]);     // 臉頰紅
+    });
+    add(new T.SphereGeometry(0.026, 8, 8), "#e3b088", 0, -0.025, 0.205, head);                           // 鼻子
+    add(new T.BoxGeometry(0.075, 0.014, 0.02), "#b5503f", 0, -0.085, 0.19, head);                        // 嘴巴
+    add(new T.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.43), HAIR, 0, 0.005, -0.005, head, [0.215, 0.25, 0.225]); // 頭髮（頭頂到額頭）
+    add(new T.SphereGeometry(1, 14, 10), HAIR, 0, -0.04, -0.075, head, [0.2, 0.2, 0.15]);               // 後腦的頭髮
+    add(new T.CylinderGeometry(0.34, 0.34, 0.03, 20), HAT, 0, 0.19, 0, head);                           // 帽緣
+    add(new T.CylinderGeometry(0.2, 0.225, 0.15, 16), HAT, 0, 0.27, 0, head);                           // 帽頂
+    add(new T.CylinderGeometry(0.228, 0.228, 0.035, 16), "#8a6a3a", 0, 0.22, 0, head);                  // 帽帶
+    // 手腳：每隻自己一組，從肩膀與大腿根部轉動
     const mk = (x, y) => { const p = new T.Group(); p.position.set(x, y, 0); g.add(p); return p; };
-    const legL = mk(0.14, 0.62), legR = mk(-0.14, 0.62), armL = mk(0.42, 1.35), armR = mk(-0.42, 1.35);
-    [legL, legR].forEach((p) => add(new T.BoxGeometry(0.2, 0.62, 0.22), "#4b5b7a", 0, -0.3, 0, p));
-    [armL, armR].forEach((p) => add(new T.BoxGeometry(0.15, 0.55, 0.15), "#f2c9a0", 0, -0.25, 0, p));
+    const legL = mk(0.11, 0.85), legR = mk(-0.11, 0.85), armL = mk(0.32, 1.4), armR = mk(-0.32, 1.4);
+    [legL, legR].forEach((p) => {
+      add(new T.CylinderGeometry(0.105, 0.085, 0.72, 10), PANTS, 0, -0.36, 0, p);                       // 長下半身
+      add(new T.BoxGeometry(0.17, 0.1, 0.28), SHOE, 0, -0.8, 0.04, p);                                   // 腳上的運動款
+      add(new T.BoxGeometry(0.175, 0.03, 0.285), "#e8e2d6", 0, -0.845, 0.04, p);                         // 腳底白邊
+    });
+    [armL, armR].forEach((p) => {
+      add(new T.CylinderGeometry(0.075, 0.07, 0.28, 8), SHIRT, 0, -0.14, 0, p);                          // 短袖
+      add(new T.CylinderGeometry(0.058, 0.05, 0.28, 8), SKIN, 0, -0.4, 0, p);                            // 前臂
+      add(new T.SphereGeometry(0.058, 8, 8), SKIN, 0, -0.56, 0, p);                                      // 手
+    });
     const sh = new T.Mesh(new T.CircleGeometry(0.6, 16), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.22, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.06; g.add(sh);
     g.userData.limbs = { legL, legR, armL, armR }; g.userData.sh = sh;
