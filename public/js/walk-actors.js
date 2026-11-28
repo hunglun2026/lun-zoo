@@ -205,6 +205,7 @@ window.WalkActors = (function () {
       face.position.set(0, 1.4, 0.06); board.add(face);
       const face2 = new T.Mesh(face.geometry, face.material); face2.position.set(0, 1.4, -0.06); face2.rotation.y = Math.PI; board.add(face2); // 背面也看得到字
       const back = m(board, "box", "#8a6a48", [0, 1.4, 0], [1.56, 1.23, 0.08]);
+      o.traverse((q) => { if (q.isMesh && q.material.isMeshLambertMaterial) q.castShadow = true; }); // 開影子時動物會投影
       root.add(o);
       e.obj = o; e.fig = fig; e.ring = ring; e.pl = pl; e.face = face;
     }

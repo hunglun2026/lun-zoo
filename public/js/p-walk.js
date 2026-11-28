@@ -13,7 +13,7 @@ Zoo.boot(async function (animals) {
   if (Zoo.hashParams().lite === "1") lite = true;
 
   let map;
-  try { map = await fetch("/js/walk-map.json?v=37").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  try { map = await fetch("/js/walk-map.json?v=38").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   catch (e) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
 
   const { zones } = Zones.assign(animals);
@@ -26,11 +26,20 @@ Zoo.boot(async function (animals) {
   const coarse = matchMedia("(any-pointer: coarse)").matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1 : coarse ? 1.5 : 1.8));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; // 電影感色調，亮部不死白
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#cfe6f2");
   scene.fog = new THREE.FogExp2(new THREE.Color("#d6ecde"), lite ? 0.0065 : 0.0042);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb27c, 1.35));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 1.55); sun.position.set(-120, 220, 90); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xdfeeff, 0x8fa56c, 1.05));
+  const sun = new THREE.DirectionalLight(0xffe2b8, 2.3); scene.add(sun, sun.target);
+  const SUN_OFF = new THREE.Vector3(-70, 120, 50), shadowOn = !lite;
+  if (shadowOn) { // 影子只畫玩家附近 60 公尺，光源跟著玩家走
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const sc = sun.shadow.camera, R = coarse ? 42 : 60;
+    sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 10; sc.far = 320;
+    sun.castShadow = true; sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.5;
+  }
   const camera = new THREE.PerspectiveCamera(58, 1, 0.3, lite ? 450 : 700);
 
   const world = WalkWorld.create(map, scene, { lite, big: !lite && !coarse, trees: lite ? 0.45 : coarse ? 0.65 : 1, zoneColors, zoneInfo });
@@ -63,6 +72,11 @@ Zoo.boot(async function (animals) {
   entries.forEach((e) => { world.markAvoid(e.x, e.z, 3.6); world.markAvoid(e.x + Math.sin(e.ang) * 2.6, e.z + Math.cos(e.ang) * 2.6, 2.4); });
   world.plantTrees();
 
+  scene.traverse((q) => { // 建築、牆、樹會投影，地面與步道只接收
+    if (!shadowOn || !q.isMesh || !q.material.isMeshLambertMaterial || q.material.transparent) return;
+    q.receiveShadow = true;
+    if (q !== world.terrain && !q.material.polygonOffset) q.castShadow = true;
+  });
   const actors = WalkActors.create(scene, world, (id) => !!Progress.get().seen[id]);
   entries.forEach((e) => actors.add(e));
 
@@ -123,6 +137,10 @@ Zoo.boot(async function (animals) {
     player.update(dt);
     actors.update(player.x, player.z, dt, t);
     world.tick(dt, camera.position);
+    if (shadowOn) { // 光源位置對齊 4 公尺格，影子邊緣才不會閃動
+      const gx = Math.round(player.x / 4) * 4, gz = Math.round(player.z / 4) * 4;
+      sun.target.position.set(gx, player.y, gz); sun.position.set(gx + SUN_OFF.x, player.y + SUN_OFF.y, gz + SUN_OFF.z);
+    }
     cur = player.paused ? null : actors.nearest(player.x, player.z, 5.5);
     ui.prompt(cur);
     ui.setZone(world.zoneIdxAt(player.x, player.z));

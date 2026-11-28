@@ -29,8 +29,9 @@ window.WalkPlayer = (function () {
 
   function create(scene, camera, canvas, world) {
     const avatar = buildAvatar(); scene.add(avatar);
+    avatar.traverse((q) => { if (q.isMesh && q.material.isMeshLambertMaterial) q.castShadow = true; });
     const P = {
-      x: 0, z: 0, y: 0, heading: 0, pitch: 0.38, dist: 7.5, fpv: false, paused: false,
+      x: 0, z: 0, y: 0, heading: 0, pitch: 0.42, dist: 9.5, fpv: false, paused: false,
       input: { x: 0, y: 0, run: false }, moving: false, walked: 0, avatar,
     };
     const keys = {};
@@ -74,7 +75,7 @@ window.WalkPlayer = (function () {
       if (heading != null) P.heading = heading;
       camPos.set(0, -999, 0);
     };
-    P.toggleView = function () { P.fpv = !P.fpv; P.pitch = P.fpv ? 0 : 0.38; avatar.visible = !P.fpv; return P.fpv; };
+    P.toggleView = function () { P.fpv = !P.fpv; P.pitch = P.fpv ? 0 : 0.42; avatar.visible = !P.fpv; return P.fpv; };
 
     P.update = function (dt) {
       dt = Math.min(dt, 0.05);

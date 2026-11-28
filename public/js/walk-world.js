@@ -39,6 +39,11 @@ window.WalkWorld = (function () {
       o += g.attributes.position.count;
     });
     const m = new T.BufferGeometry();
+    if (geos.every((g) => g.attributes.uv)) { // 有貼圖座標的才保留（建築窗面用）
+      const uv = new Float32Array(n * 2); let k = 0;
+      geos.forEach((g) => { uv.set(g.attributes.uv.array, k * 2); k += g.attributes.position.count; });
+      m.setAttribute("uv", new T.BufferAttribute(uv, 2));
+    }
     m.setAttribute("position", new T.BufferAttribute(pos, 3));
     m.setAttribute("normal", new T.BufferAttribute(nor, 3));
     m.setAttribute("color", new T.BufferAttribute(col, 3));
@@ -212,15 +217,26 @@ window.WalkWorld = (function () {
       try { geo = new T.ExtrudeGeometry(new T.Shape(pts), { depth: b.h + 0.6, bevelEnabled: false }); } catch (e) { return; }
       geo.rotateX(-Math.PI / 2);
       geo.translate(0, lo - 0.6, 0);
-      const nor = geo.attributes.normal, col = new Float32Array(nor.count * 3);
+      const nor = geo.attributes.normal, uv = geo.attributes.uv, col = new Float32Array(nor.count * 3);
       for (let i = 0; i < nor.count; i++) {
-        const c = nor.getY(i) > 0.5 ? roof : wall;
+        const top = nor.getY(i) > 0.5, c = top ? roof : wall;
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+        if (top || nor.getY(i) < -0.5) uv.setXY(i, 0.02, 0.02); // 屋頂與底面貼到貼圖上沒有窗的角落
       }
       geo.setAttribute("color", new T.BufferAttribute(col, 3));
       geos.push(geo);
     });
-    const bm = new T.Mesh(merge(geos), new T.MeshLambertMaterial({ vertexColors: true }));
+    // 牆面貼圖：每 4 公尺寬、3.4 公尺高重複一格窗（擠出幾何的牆面貼圖座標單位就是公尺）
+    const wc = document.createElement("canvas"); wc.width = wc.height = 128;
+    const wx = wc.getContext("2d"); wx.fillStyle = "#fff"; wx.fillRect(0, 0, 128, 128);
+    wx.fillStyle = "#e3e0da"; wx.fillRect(0, 0, 128, 12);                       // 橫向分隔帶
+    wx.fillStyle = "#c9c4ba"; wx.fillRect(34, 36, 60, 56);                      // 窗框
+    wx.fillStyle = "#5f7d94"; wx.fillRect(38, 40, 52, 48);                      // 玻璃
+    wx.fillStyle = "#9fbdd0"; wx.fillRect(38, 40, 52, 14);                      // 玻璃上緣反光
+    wx.fillStyle = "#c9c4ba"; wx.fillRect(62, 40, 4, 48);                       // 窗中柱
+    const winTex = new T.CanvasTexture(wc); winTex.wrapS = winTex.wrapT = T.RepeatWrapping;
+    winTex.repeat.set(1 / 4, 1 / 3.4); winTex.colorSpace = T.SRGBColorSpace; winTex.anisotropy = 4;
+    const bm = new T.Mesh(merge(geos), new T.MeshLambertMaterial({ vertexColors: true, map: winTex }));
     scene.add(bm);
 
     // ---- 園區圍牆 ----
