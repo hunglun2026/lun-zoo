@@ -14,7 +14,7 @@ Zoo.boot(async function (animals, meta) {
 
   let map;
   for (let k = 0; k < 2 && !map; k++) {
-    try { map = await fetch("/js/walk-map.json?v=48").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    try { map = await fetch("/js/walk-map.json?v=49").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
   }
   if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
@@ -38,7 +38,7 @@ Zoo.boot(async function (animals, meta) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#cfe6f2");
   scene.fog = new THREE.FogExp2(new THREE.Color("#d6ecde"), lite ? 0.0065 : 0.0042);
-  scene.add(new THREE.HemisphereLight(0xdfeeff, 0x8fa56c, 1.05));
+  const hemi = new THREE.HemisphereLight(0xdfeeff, 0x8fa56c, 1.05); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe2b8, 2.3); scene.add(sun, sun.target);
   const SUN_OFF = new THREE.Vector3(-70, 120, 50); let shadowOn = !lite;
   if (shadowOn) { // 影子只畫玩家附近 60 公尺，光源跟著玩家走
@@ -50,7 +50,10 @@ Zoo.boot(async function (animals, meta) {
   }
   const camera = new THREE.PerspectiveCamera(58, 1, 0.3, lite ? 450 : 700);
 
+  const calmPref = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const world = WalkWorld.create(map, scene, { lite, big: !lite && !coarse, trees: lite ? 0.45 : coarse ? 0.65 : 1, zoneColors, zoneInfo });
+
+  const sky = WalkSky.create(scene, camera, world, { hemi, sun, sunOff: SUN_OFF, fog: scene.fog }, { param: Zoo.hashParams().w, lite, coarse, calm: calmPref });
 
   // ---- 把動物放進館區：OSM 標了位置的放真實位置，其餘沿步道排 ----
   const placedAt = []; // 已放的位置（避免兩隻太近）
@@ -78,6 +81,11 @@ Zoo.boot(async function (animals, meta) {
     });
   });
   entries.forEach((e) => { world.markAvoid(e.x, e.z, 3.6); world.markAvoid(e.x + Math.sin(e.ang) * 2.6, e.z + Math.cos(e.ang) * 2.6, 2.4); });
+  { // 入口廣場與兩個車站不種樹，鏡頭才不會被樹冠擋住
+    const tk = map.landmarks.find((l) => l.k === "ticket");
+    if (tk) { const g = WalkGate.place(world, tk); for (let x = g[0] - 38; x <= g[0] + 8; x += 4) for (const dz of [-8, 0, 8]) world.markAvoid(x, g[1] + dz, 5); }
+    map.landmarks.filter((l) => l.k === "train" || l.k === "birdstop").forEach((l) => { for (const [dx, dz] of [[0, 0], [-8, 0], [8, 0], [0, 8], [0, -8]]) world.markAvoid(l.x + dx, l.z + dz, 7); });
+  }
   world.plantTrees();
 
   scene.traverse((q) => { // 建築、牆、樹會投影，地面與步道只接收
@@ -99,12 +107,15 @@ Zoo.boot(async function (animals, meta) {
     else player.teleport(map.start[0], map.start[1], 0);
   }
 
-  const ui = WalkUI.create({ map, zones, world, player, actors, animals });
+  const mastery = WalkMastery.get();
+  const ui = WalkUI.create({ map, zones, world, player, actors, animals, mastery });
+  mastery.onUp((m) => ui.say(m));
   const keeper = WalkKeeper.create(scene, world, actors, player, { say: ui.say, watched: ui.feedDone });
   ui.requestFeed = (e) => keeper.feed(e);
   ui.setMarker(keeper.marker);
   const gate = WalkGate.create(scene, world, player, map, zoneInfo);
-  const quiz = WalkQuiz.create(ui, actors, player);
+  const train = WalkTrain.create(scene, world, player, map, ui);
+  const quiz = WalkQuiz.create(ui, actors, player, { world, map, mastery, busy: () => train.open });
   const crowd = WalkCrowd.create(scene, map, world, { count: lite ? 50 : coarse ? 100 : 170, shadow: shadowOn });
 
   // ---- 按鈕與鍵盤 ----
@@ -152,6 +163,7 @@ Zoo.boot(async function (animals, meta) {
   ["pointerup", "pointercancel", "pointerleave"].forEach((n) => jb.addEventListener(n, () => { player.input.jump = false; }));
   $("w-hint").textContent = coarse ? "左下搖桿走路，「跑」鈕加速，「跳」鈕跳起來，手指在畫面空白處拖曳轉視角。走近動物會跳出黃色橫條，點一下就看動物" : "WASD 走路、Shift 跑、空白鍵跳、滑鼠拖曳看四周、T 看動物、V 換視角、M 地圖";
   setTimeout(() => $("w-hint").classList.add("fade"), 9000);
+  setTimeout(() => ui.say(sky.text), 9600); // 控制說明收起後，再說今天的天氣
 
   // ---- 每一格的更新 ----
   function resize() {
@@ -182,6 +194,8 @@ Zoo.boot(async function (animals, meta) {
     keeper.update(dt, t);
     crowd.update(dt);
     gate.update(dt);
+    train.update(dt);
+    sky.update(dt);
     quiz.update(dt);
     if (introT > 0) { introT -= dt; const k = Math.max(0, introT / 2.4); player.intro = k * k * (3 - 2 * k); if (introT <= 0) { player.intro = 0; player.paused = false; } }
     if (shadowOn) { // 光源位置對齊 4 公尺格，影子邊緣才不會閃動
@@ -200,5 +214,5 @@ Zoo.boot(async function (animals, meta) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  window.__walk = { player, world, actors, ui, gate, quiz, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
+  window.__walk = { player, world, actors, ui, gate, quiz, train, sky, mastery, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
 });

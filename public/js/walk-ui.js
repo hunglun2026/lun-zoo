@@ -10,7 +10,7 @@ window.WalkUI = (function () {
   const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
 
   function create(ctx) {
-    const { map, zones, world, player, actors, animals } = ctx;
+    const { map, zones, world, player, actors, animals } = ctx, M = ctx.mastery;
     const zoneBy = Object.fromEntries(zones.map((z) => [z.key, z]));
     const ext = world.extent, EW = ext.X1 - ext.X0, EH = ext.Z1 - ext.Z0;
     const placed = new Set(actors.entries.map((e) => e.a.id));
@@ -91,6 +91,7 @@ window.WalkUI = (function () {
         (a.dietInfo ? '<span class="chip">' + a.dietInfo.emoji + " " + esc(a.dietInfo.name) + "</span>" : "") + cons + "</p>" +
         '<p class="zy" id="wc-say">' + esc(low ? a.simple : (a.feature1 || a.simple)) + esc(Zoo.confuseNote(a)) + "</p>" +
         '<p class="w-card-stamp">' + (first ? "🎉 新發現！已蓋進你的探險護照" : "✅ 護照上已經有牠了") + "</p>" +
+        '<p class="w-tier zy">' + esc(M.line(a.id)) + (M.hasGuard(a.id) ? "　🚦 已守護" : "") + "</p>" +
         '<p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="wc-more">看完整介紹</button><button class="btn" id="wc-feed">🧑‍🌾 看保育員餵食</button></p></div></div>';
       $("wc-ph").append(photo(a, 0));
       $("wc-name").append(Speak.btn(() => [[a.nameClean + "。" + (low ? a.simple : (a.feature1 || a.simple)), $("wc-say")]], "念給我聽"));
@@ -106,6 +107,7 @@ window.WalkUI = (function () {
     const fact = (title, text) => (text && text.trim() ? '<div class="fact"><h4>' + title + "</h4><p>" + esc(text.trim()) + "</p></div>" : "");
     function detail(e) {
       const a = e.a, vid = Zoo.youtubeEmbed(a.videos);
+      M.gold(a.id, a.nameClean); // 讀完整介紹：金星
       body.innerHTML =
         '<div class="dlg-bar"><button class="btn" id="wd-back">← 回簡短介紹</button><button class="btn" id="wd-x">繼續散步 ✕</button></div>' +
         '<h2 id="wd-name" style="margin:0 0 6px"><span class="zy">' + esc(a.nameClean) + "</span></h2>" +
@@ -136,11 +138,15 @@ window.WalkUI = (function () {
       body2().innerHTML = '<div class="dlg-bar"><button class="btn" id="wq-x">關閉 ✕</button></div><h2 style="margin-top:0">⭐ 今天的探險任務</h2>' +
         '<p class="zy">邊逛邊找，完成三個任務就拿到今天的探險章。每天會換新任務。</p><ul class="w-quests">' +
         quests.map((q) => { const n = progress(q), ok = n >= q.need; return '<li class="' + (ok ? "ok" : "") + '"><span class="zy">' + (ok ? "✅ " : "⬜ ") + esc(q.text) + "</span><b>" + n + " / " + q.need + "</b></li>"; }).join("") + "</ul>" +
-        '<h3 style="margin:16px 0 4px">🏅 館區徽章</h3><p class="zy" style="margin:0 0 6px">在每個館區多認識動物：3 種得銅章，一半得銀章，全部看完得金章。</p><div class="w-badges">' + badgeHtml() + "</div>";
+        '<h3 style="margin:16px 0 4px">🏅 館區徽章</h3><p class="zy" style="margin:0 0 6px">在每個館區多認識動物：3 種得銅章，一半得銀章，全部看完得金章。</p><div class="w-badges">' + badgeHtml() + "</div>" + starsHtml();
       $("wq-x").onclick = () => $("w-qdlg").close();
       player.paused = true; $("w-qdlg").showModal();
     }
     const body2 = () => $("w-qbody");
+    function starsHtml() {
+      const c = M.counts(animals);
+      return '<h3 style="margin:16px 0 4px">📖 我的圖鑑星等</h3><p class="zy" style="margin:0 0 6px">🥉 看過牠　🥈 答對問答或看保育員餵食　🥇 讀完整介紹。</p><p class="zy w-stars">🥇 ' + c.gold + "　🥈 " + c.silver + "　🥉 " + c.bronze + "　🚦 守護瀕危動物 " + c.guard + " 種</p>";
+    }
     function badgeHtml() {
       const s = seenOf();
       return zones.map((z) => {
@@ -236,7 +242,8 @@ window.WalkUI = (function () {
     function say(text) { const h = $("w-hint"); h.textContent = text; h.classList.remove("fade"); clearTimeout(hintT); hintT = setTimeout(() => h.classList.add("fade"), 8000); }
     function feedDone(e) {
       if (dlg.open) { dlg.addEventListener("close", () => feedDone(e), { once: true }); return; }
-      const a = e.a; st.fed[a.id] = Date.now(); save(); drawQuestChip();
+      const a = e.a; st.fed[a.id] = Date.now(); save(); drawQuestChip(); M.silver(a.id, a.nameClean); // 看餵食：銀星
+
       const diet = (a.diet || "").trim(), food = diet.slice(0, 110);
       body.innerHTML = '<div class="dlg-bar"><button class="btn" id="wf-x">繼續散步 ✕</button></div>' +
         '<h2 style="margin:0 0 6px">🧑‍🌾 看完餵食了！</h2>' +

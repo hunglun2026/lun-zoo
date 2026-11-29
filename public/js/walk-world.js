@@ -372,7 +372,7 @@ window.WalkWorld = (function () {
       dome.position.copy(camPos);
     };
 
-    return { heightAt, typeAt, zoneIdxAt, dirToPath, blocked, markAvoid, plantTrees, tick, labels, groundCanvas: cv, extent: { X0, Z0, X1, Z1 }, terrain, PATH, WATER };
+    return { heightAt, typeAt, zoneIdxAt, dirToPath, blocked, markAvoid, plantTrees, tick, labels, dome, clouds, groundCanvas: cv, extent: { X0, Z0, X1, Z1 }, terrain, PATH, WATER };
   }
   return { create };
 })();

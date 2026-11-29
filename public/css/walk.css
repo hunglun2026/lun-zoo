@@ -102,3 +102,8 @@ body[data-page="walk"] main{padding:0;margin:0}
 .w-quiz-b{display:flex;gap:10px;justify-content:center;margin-top:8px}
 .w-quiz-b .btn{min-height:46px;min-width:120px;font-size:1rem;font-weight:800}
 @media (max-width:640px){.w-quiz{top:112px}.w-stamp{top:112px}}
+
+.w-fade{position:fixed;inset:0;background:#10281c;opacity:0;pointer-events:none;z-index:60;transition:opacity .6s}
+.w-fade.on{opacity:1;pointer-events:auto}
+.w-tier{margin:0 0 8px;font-size:.88rem;color:var(--ink2)}
+.w-stars{font-weight:800;font-size:1.05rem}
