@@ -59,7 +59,7 @@ window.WalkPlayer = (function () {
     const avatar = buildAvatar(); scene.add(avatar);
     avatar.traverse((q) => { if (q.isMesh && q.material.isMeshLambertMaterial) q.castShadow = true; });
     const P = {
-      x: 0, z: 0, y: 0, heading: 0, pitch: 0.42, dist: 9.5, fpv: false, paused: false,
+      x: 0, z: 0, y: 0, heading: 0, pitch: 0.42, dist: 9.5, intro: 0, fpv: false, paused: false,
       input: { x: 0, y: 0, run: false, jump: false }, moving: false, jy: 0, vy: 0, vx: 0, vz: 0, walked: 0, avatar,
     };
     const keys = {};
@@ -161,8 +161,9 @@ window.WalkPlayer = (function () {
         // 鏡頭不穿牆：從角色往鏡頭方向一步步看，碰到建築就停在牆前面
         let dist = P.dist;
         for (let k = 1; k <= 10; k++) { const d = (P.dist * k) / 10; if (world.typeAt(P.x - fwd.x * d, P.z - fwd.z * d) === 2) { dist = Math.max(1.6, d - 1.2); break; } }
+        dist += P.intro * 11; // 入園運鏡：鏡頭從高處、遠處降下來（intro 由 1 降到 0）
         const tx = P.x - fwd.x * dist, tz = P.z - fwd.z * dist;
-        let ty = P.y + P.jy * 0.6 + 1.7 + Math.sin(P.pitch) * dist;
+        let ty = P.y + P.jy * 0.6 + 1.7 + Math.sin(P.pitch) * dist + P.intro * 16;
         ty = Math.max(ty, world.heightAt(tx, tz) + 1.0);
         const target = new T.Vector3(tx, ty, tz);
         if (camPos.y < -900) camPos.copy(target); else camPos.lerp(target, Math.min(1, dt * 9));

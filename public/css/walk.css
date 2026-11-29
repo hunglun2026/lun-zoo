@@ -86,3 +86,19 @@ body[data-page="walk"] main{padding:0;margin:0}
 .w-badge.lv1 i,.w-badge.lv2 i,.w-badge.lv3 i{filter:none;opacity:1}
 .w-badge small{color:var(--ink2)}
 .w-credit button{font:inherit;font-size:inherit;color:#ffd9a8;background:none;border:0;padding:0 0 0 4px;text-decoration:underline;cursor:pointer;min-height:24px}
+
+/* 入園章與遠遠看到動物的小問答 */
+.w-stamp{position:fixed;left:50%;top:max(70px,calc(env(safe-area-inset-top) + 66px));transform:translateX(-50%);z-index:30;display:flex;gap:12px;align-items:center;background:#f6edd2;color:#2f5e3a;border:3px solid #4f9a54;border-radius:16px;padding:10px 18px;box-shadow:0 6px 22px rgba(0,0,0,.28);max-width:92vw;animation:wstamp .45s cubic-bezier(.2,1.4,.4,1);transition:opacity .6s}
+.w-stamp.out{opacity:0}
+.w-stamp[hidden]{display:none}
+.w-stamp-ico{font-size:2.2rem}
+.w-stamp b{display:block;font-size:1.15rem}
+.w-stamp span{display:block;font-size:.88rem;color:#6b5a3a}
+@keyframes wstamp{from{transform:translateX(-50%) scale(.6) rotate(-6deg);opacity:0}to{transform:translateX(-50%) scale(1) rotate(0);opacity:1}}
+.w-quiz{position:fixed;left:50%;top:max(66px,calc(env(safe-area-inset-top) + 62px));transform:translateX(-50%);z-index:25;width:min(92vw,430px);box-sizing:border-box;background:rgba(246,237,210,.96);color:#2f5e3a;border:2px solid #4f9a54;border-radius:16px;padding:10px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.w-quiz[hidden]{display:none}
+.w-quiz-q{font-weight:800;font-size:1rem;line-height:1.5}
+.w-quiz-q.ok{color:#2a7d3a}.w-quiz-q.no{color:#b3541e}
+.w-quiz-b{display:flex;gap:10px;justify-content:center;margin-top:8px}
+.w-quiz-b .btn{min-height:46px;min-width:120px;font-size:1rem;font-weight:800}
+@media (max-width:640px){.w-quiz{top:112px}.w-stamp{top:112px}}

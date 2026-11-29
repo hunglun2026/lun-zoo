@@ -14,7 +14,7 @@ Zoo.boot(async function (animals, meta) {
 
   let map;
   for (let k = 0; k < 2 && !map; k++) {
-    try { map = await fetch("/js/walk-map.json?v=47").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    try { map = await fetch("/js/walk-map.json?v=48").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
   }
   if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
@@ -93,15 +93,18 @@ Zoo.boot(async function (animals, meta) {
   const zm = wantZone && Object.prototype.hasOwnProperty.call(map.zones, wantZone) ? map.zones[wantZone] : null;
   const face = (x0, z0, x1, z1) => Math.atan2(x1 - x0, -(z1 - z0));
   if (zm) { const s = zm.slots[0] || zm.c; player.teleport(s[0], s[1], face(s[0], s[1], zm.c[0], zm.c[1])); }
-  else { // 從動物園正門進來，面向園內（遊客中心與熊貓館的方向）
-    const v = map.landmarks.find((l) => l.k === "visitor") || { x: map.start[0] + 60, z: map.start[1] };
-    player.teleport(map.start[0], map.start[1], face(map.start[0], map.start[1], v.x, v.z));
+  else { // 從收票口前的入口廣場開始（真實的收票口，不是捷運出口），面向收票口
+    const tk = map.landmarks.find((l) => l.k === "ticket");
+    if (tk) { const g = WalkGate.place(world, tk); player.teleport(g[0] - 24, g[1], face(g[0] - 24, g[1], g[0], g[1])); }
+    else player.teleport(map.start[0], map.start[1], 0);
   }
 
   const ui = WalkUI.create({ map, zones, world, player, actors, animals });
   const keeper = WalkKeeper.create(scene, world, actors, player, { say: ui.say, watched: ui.feedDone });
   ui.requestFeed = (e) => keeper.feed(e);
   ui.setMarker(keeper.marker);
+  const gate = WalkGate.create(scene, world, player, map, zoneInfo);
+  const quiz = WalkQuiz.create(ui, actors, player);
   const crowd = WalkCrowd.create(scene, map, world, { count: lite ? 50 : coarse ? 100 : 170, shadow: shadowOn });
 
   // ---- 按鈕與鍵盤 ----
@@ -156,7 +159,7 @@ Zoo.boot(async function (animals, meta) {
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   addEventListener("resize", resize); resize();
-  let cur = null, last = performance.now(), t = 0, shown = false;
+  let cur = null, last = performance.now(), t = 0, shown = false, introT = 0;
   let qLevel = 0, fpsT = 0, fpsN = 0, warm = 0;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   player.calm = calm; // 偏好減少動態的人：衝刺時不拉視野
@@ -178,6 +181,9 @@ Zoo.boot(async function (animals, meta) {
     world.tick(dt, camera.position);
     keeper.update(dt, t);
     crowd.update(dt);
+    gate.update(dt);
+    quiz.update(dt);
+    if (introT > 0) { introT -= dt; const k = Math.max(0, introT / 2.4); player.intro = k * k * (3 - 2 * k); if (introT <= 0) { player.intro = 0; player.paused = false; } }
     if (shadowOn) { // 光源位置對齊 4 公尺格，影子邊緣才不會閃動
       const gx = Math.round(player.x / 4) * 4, gz = Math.round(player.z / 4) * 4;
       sun.target.position.set(gx, player.y, gz); sun.position.set(gx + SUN_OFF.x, player.y + SUN_OFF.y, gz + SUN_OFF.z);
@@ -187,9 +193,12 @@ Zoo.boot(async function (animals, meta) {
     ui.setZone(world.zoneIdxAt(player.x, player.z));
     ui.drawMini(dt);
     renderer.render(scene, camera);
-    if (!shown) { shown = true; $("w-load").hidden = true; document.documentElement.dataset.walk = "ready"; }
+    if (!shown) {
+      shown = true; $("w-load").hidden = true; document.documentElement.dataset.walk = "ready";
+      if (!zm && !calm && !gate.stampedToday()) { introT = 2.4; player.intro = 1; player.paused = true; } // 今天第一次來：鏡頭從高處降到你背後
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  window.__walk = { player, world, actors, ui, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
+  window.__walk = { player, world, actors, ui, gate, quiz, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
 });
