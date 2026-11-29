@@ -44,8 +44,10 @@ window.WalkGate = (function () {
       box(1.8, baseY - gy(z) + 8, 1.8, WOOD, tx, (gy(z) + baseY + 8) / 2 - 0.0, tz + z);
       box(2.2, 0.7, 2.2, DARK, tx, baseY + 8.2, tz + z);
     });
-    box(2, 1.8, 16.4, WOOD, tx, baseY + 7.3, tz);
-    box(2.2, 0.35, 16.8, GREEN, tx, baseY + 8.4, tz);
+    const fade = []; // 鏡頭穿過門樓時，橫樑與招牌變半透明，不會整個畫面被招牌蓋住
+    const fm = (m) => { const c = m.clone(); c.transparent = true; fade.push(c); return c; };
+    box(2, 1.8, 16.4, fm(WOOD), tx, baseY + 7.3, tz);
+    box(2.2, 0.35, 16.8, fm(GREEN), tx, baseY + 8.4, tz);
     const sign = (face, big, small) => {
       const tex = textTex(T, 1024, 256, (g, w, h) => {
         g.fillStyle = "#f6edd2"; g.fillRect(0, 0, w, h);
@@ -54,7 +56,7 @@ window.WalkGate = (function () {
         g.font = "900 104px 'Noto Sans TC', sans-serif"; g.fillText(big, w / 2, h * 0.42);
         g.fillStyle = "#b9793c"; g.font = "700 50px 'Noto Sans TC', sans-serif"; g.fillText(small, w / 2, h * 0.8);
       });
-      const p = new T.Mesh(new T.PlaneGeometry(15.2, 3.8), new T.MeshBasicMaterial({ map: tex }));
+      const p = new T.Mesh(new T.PlaneGeometry(15.2, 3.8), fm(new T.MeshBasicMaterial({ map: tex })));
       p.position.set(tx + face * 1.03, baseY + 7.3, tz); p.rotation.y = face < 0 ? -Math.PI / 2 : Math.PI / 2; root.add(p);
     };
     sign(-1, "臺北市立動物園", "歡迎來到動物園，刷卡進場囉");
@@ -144,7 +146,12 @@ window.WalkGate = (function () {
     }
 
     let inside = false, cool = 0;
-    function update(dt) {
+    function update(dt, cam) {
+      if (cam) {
+        const near = Math.abs(cam.position.x - tx) < 5 && Math.abs(cam.position.z - tz) < 9.5 && cam.position.y < baseY + 10.5;
+        const want = near ? 0.1 : 1;
+        fade.forEach((m) => { m.opacity += (want - m.opacity) * Math.min(1, dt * 10); });
+      }
       cool = Math.max(0, cool - dt);
       const dx = player.x - tx, dz = player.z - tz;
       const now = Math.abs(dx) < 3.6 && Math.abs(dz) < 7.5;

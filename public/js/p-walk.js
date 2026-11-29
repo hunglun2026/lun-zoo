@@ -14,7 +14,7 @@ Zoo.boot(async function (animals, meta) {
 
   let map;
   for (let k = 0; k < 2 && !map; k++) {
-    try { map = await fetch("/js/walk-map.json?v=49").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    try { map = await fetch("/js/walk-map.json?v=50").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
   }
   if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
@@ -80,6 +80,20 @@ Zoo.boot(async function (animals, meta) {
       entries.push({ a, x: free[i][0], z: free[i][1], ang: free[i][2], zone: key });
     });
   });
+  { // 迎賓動物：入口廣場兩側各放兩隻（有縮圖、各來自不同館區），一進園就看得到動物，不用先走一分鐘
+    const tk = map.landmarks.find((l) => l.k === "ticket");
+    if (tk) {
+      const g = WalkGate.place(world, tk), seenZ = new Set();
+      const pool = [];
+      map.zoneOrder.forEach((key) => { const zone = zones.find((z) => z.key === key); if (!zone) return; const a = zone.list.find((q) => !used.has(q.id) && q.thumb); if (a) pool.push([a, key]); });
+      [[-14, -6, 0], [-14, 6, Math.PI], [-25, -6, 0], [-25, 6, Math.PI]].forEach(([dx, dz, ang]) => {
+        const x = g[0] + dx, z = g[1] + dz, p = pool.find(([a, k]) => !seenZ.has(k) && !used.has(a.id));
+        if (!p || world.blocked(x, z) || world.blocked(x, z + (dz < 0 ? 2.6 : -2.6)) || world.typeAt(x, z) === world.WATER) return;
+        used.add(p[0].id); seenZ.add(p[1]);
+        entries.push({ a: p[0], x, z, ang, zone: p[1] });
+      });
+    }
+  }
   entries.forEach((e) => { world.markAvoid(e.x, e.z, 3.6); world.markAvoid(e.x + Math.sin(e.ang) * 2.6, e.z + Math.cos(e.ang) * 2.6, 2.4); });
   { // 入口廣場與兩個車站不種樹，鏡頭才不會被樹冠擋住
     const tk = map.landmarks.find((l) => l.k === "ticket");
@@ -193,7 +207,7 @@ Zoo.boot(async function (animals, meta) {
     world.tick(dt, camera.position);
     keeper.update(dt, t);
     crowd.update(dt);
-    gate.update(dt);
+    gate.update(dt, camera);
     train.update(dt);
     sky.update(dt);
     quiz.update(dt);
