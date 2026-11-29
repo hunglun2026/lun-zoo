@@ -4,7 +4,7 @@
 window.WalkPlayer = (function () {
   "use strict";
   const T = THREE;
-  const WALK = 6.2, RUN = 12, RADIUS = 0.55, JUMP_V = 8.6, GRAV = 24; // 公尺／秒
+  const WALK = 12.4, RUN = 24, RADIUS = 0.55, JUMP_V = 8.6, GRAV = 24; // 公尺／秒
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   function buildAvatar() {

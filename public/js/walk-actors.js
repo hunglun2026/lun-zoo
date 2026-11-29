@@ -164,6 +164,7 @@ window.WalkActors = (function () {
   }
 
   function create(scene, world, onSeenCheck, opts) {
+    const calm = !!(opts && opts.calm); let raining = false;
     let herdScale = opts && opts.herd != null ? opts.herd : 1; // 同伴數量倍率：省電模式 0、手機 0.5
     const entries = [];
     const root = new T.Group(); scene.add(root);
@@ -269,6 +270,14 @@ window.WalkActors = (function () {
         e.fig.anim(t + e.phase);
         for (const x of e.extras) x.fig.anim(t + x.ph);
         const d = Math.hypot(e.x - px, e.z - pz), want = d < 6 ? 1.12 + Math.sin(t * 5) * 0.06 : 1;
+        if (!calm) { // 活潑：玩家走近 13 公尺內，動物會慢慢轉過來看你；近到 9 公尺內開心地跳；下雨天兩棲與爬蟲自己愛跳
+          const fg = e.fig.g, grp = e.a.group;
+          let diff = (d < 13 ? Math.atan2(px - e.x, pz - e.z) : e.ang) - fg.rotation.y; while (diff > Math.PI) diff -= 6.283; while (diff < -Math.PI) diff += 6.283;
+          fg.rotation.y += diff * Math.min(1, dt * 2.2);
+          const rainy = raining && (grp === "amphibian" || grp === "reptile");
+          const hop = Math.max(d < 9 ? (1 - d / 9) * 0.26 * Math.abs(Math.sin(t * 4.6 + e.phase)) : 0, rainy ? 0.2 * Math.abs(Math.sin(t * 3.2 + e.phase)) : 0);
+          fg.position.y = (e.bp[0] === "bird" ? fg.position.y : 0) + hop;
+        }
         e.ring.scale.setScalar(2.1 * want);
       }
     }
@@ -284,6 +293,7 @@ window.WalkActors = (function () {
     return {
       add(e) { e.phase = Math.random() * 20; e.near = false; entries.push(e); },
       update, nearest, refresh, entries,
+      setRain(v) { raining = !!v; },
       setHerd(v) { herdScale = v; entries.forEach((e) => { if (e.extras) dropExtras(e); }); },
       get active() { return activeCount; },
     };

@@ -7,9 +7,9 @@
 <meta name="description" content="用真實的臺北市立動物園地圖，在 3D 園區裡自己走走看。走到動物旁邊看照片和介紹，會蓋進探險護照，還有每天的探險任務。">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" as="font" type="font/woff2" href="/fonts/zoo-sans-0-ecd6c8cd.woff2" crossorigin>
-<link rel="stylesheet" href="/css/style.css?v=50">
-<link rel="stylesheet" href="/css/walk.css?v=50">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/zoo-sans-0-e772d498.woff2" crossorigin>
+<link rel="stylesheet" href="/css/style.css?v=52">
+<link rel="stylesheet" href="/css/walk.css?v=52">
 <link rel="canonical" href="https://zoo.hunglun.com/walk">
 </head>
 <body data-page="walk">
@@ -35,32 +35,35 @@
     <p class="w-hint" id="w-hint" role="status" aria-live="polite"></p>
     <p class="w-credit">地圖 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者（ODbL）、地形 Copernicus DEM　<button type="button" id="w-srcbtn">完整來源聲明</button></p>
     <div class="w-load" id="w-load">正在走進動物園…🐾</div>
+    <script>(function(){var n=["gate","train","path","skyline","rain"],i=Math.floor(Math.random()*n.length);document.getElementById("w-load").style.setProperty("--ld","url(/img/walk/scene-"+n[i]+".webp?v=1)")})()</script>
     <dialog id="w-card" aria-label="動物介紹"><div class="dlg-in" id="w-card-body"></div></dialog>
     <dialog id="w-bigmap" aria-label="全園地圖"><div class="dlg-in" id="w-bigmap-body"></div></dialog>
     <dialog id="w-src" aria-label="資料來源"><div class="dlg-in" id="w-srcbody"></div></dialog>
     <dialog id="w-qdlg" aria-label="今日任務與館區徽章"><div class="dlg-in" id="w-qbody"></div></dialog>
   </div>
 </main>
-<script src="/js/data.js?v=50"></script>
-<script src="/js/layout.js?v=50"></script>
-<script src="/js/fx.js?v=50"></script>
-<script src="/js/speak.js?v=50"></script>
-<script src="/js/zhuyin.js?v=50"></script>
-<script src="/js/progress.js?v=50"></script>
-<script src="/js/guide.js?v=50"></script>
-<script src="/js/zones.js?v=50"></script>
-<script src="/js/vendor/three.min.js?v=50"></script>
-<script src="/js/walk-world.js?v=50"></script>
-<script src="/js/walk-actors.js?v=50"></script>
-<script src="/js/walk-player.js?v=50"></script>
-<script src="/js/walk-crowd.js?v=50"></script>
-<script src="/js/walk-keeper.js?v=50"></script>
-<script src="/js/walk-ui.js?v=50"></script>
-<script src="/js/walk-mastery.js?v=50"></script>
-<script src="/js/walk-sky.js?v=50"></script>
-<script src="/js/walk-gate.js?v=50"></script>
-<script src="/js/walk-train.js?v=50"></script>
-<script src="/js/walk-quiz.js?v=50"></script>
-<script src="/js/p-walk.js?v=50"></script>
+<script src="/js/data.js?v=52"></script>
+<script src="/js/layout.js?v=52"></script>
+<script src="/js/fx.js?v=52"></script>
+<script src="/js/speak.js?v=52"></script>
+<script src="/js/zhuyin.js?v=52"></script>
+<script src="/js/progress.js?v=52"></script>
+<script src="/js/guide.js?v=52"></script>
+<script src="/js/zones.js?v=52"></script>
+<script src="/js/vendor/three.min.js?v=52"></script>
+<script src="/js/walk-world.js?v=52"></script>
+<script src="/js/walk-actors.js?v=52"></script>
+<script src="/js/walk-player.js?v=52"></script>
+<script src="/js/walk-crowd.js?v=52"></script>
+<script src="/js/walk-keeper.js?v=52"></script>
+<script src="/js/walk-ui.js?v=52"></script>
+<script src="/js/walk-mastery.js?v=52"></script>
+<script src="/js/walk-sky.js?v=52"></script>
+<script src="/js/walk-life.js?v=52"></script>
+<script src="/js/walk-hunt.js?v=52"></script>
+<script src="/js/walk-gate.js?v=52"></script>
+<script src="/js/walk-train.js?v=52"></script>
+<script src="/js/walk-quiz.js?v=52"></script>
+<script src="/js/p-walk.js?v=52"></script>
 </body>
 </html>

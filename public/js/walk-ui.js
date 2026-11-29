@@ -138,7 +138,8 @@ window.WalkUI = (function () {
       body2().innerHTML = '<div class="dlg-bar"><button class="btn" id="wq-x">關閉 ✕</button></div><h2 style="margin-top:0">⭐ 今天的探險任務</h2>' +
         '<p class="zy">邊逛邊找，完成三個任務就拿到今天的探險章。每天會換新任務。</p><ul class="w-quests">' +
         quests.map((q) => { const n = progress(q), ok = n >= q.need; return '<li class="' + (ok ? "ok" : "") + '"><span class="zy">' + (ok ? "✅ " : "⬜ ") + esc(q.text) + "</span><b>" + n + " / " + q.need + "</b></li>"; }).join("") + "</ul>" +
-        '<h3 style="margin:16px 0 4px">🏅 館區徽章</h3><p class="zy" style="margin:0 0 6px">在每個館區多認識動物：3 種得銅章，一半得銀章，全部看完得金章。</p><div class="w-badges">' + badgeHtml() + "</div>" + starsHtml();
+        '<h3 style="margin:16px 0 4px">🏅 館區徽章</h3><p class="zy" style="margin:0 0 6px">在每個館區多認識動物：3 種得銅章，一半得銀章，全部看完得金章。</p><div class="w-badges">' + badgeHtml() + "</div>" + starsHtml() + (api.extra ? api.extra() : "");
+      if (api.afterExtra) api.afterExtra(body2());
       $("wq-x").onclick = () => $("w-qdlg").close();
       player.paused = true; $("w-qdlg").showModal();
     }
@@ -259,7 +260,7 @@ window.WalkUI = (function () {
       checkDone();
     }
     drawQuestChip(); drawCount();
-    const api = { setZone, prompt, openCard, drawMini, openMap, drawCount, placed, say, feedDone, setMarker: (f) => { getMarker = f; }, fedIds: () => st.fed, requestFeed: null, get open() { return dlg.open || bdlg.open || $("w-qdlg").open; } };
+    const api = { setZone, prompt, openCard, drawMini, openMap, drawCount, placed, say, feedDone, setMarker: (f) => { getMarker = f; }, fedIds: () => st.fed, requestFeed: null, extra: null, afterExtra: null, get open() { return dlg.open || bdlg.open || $("w-qdlg").open; } };
     return api;
   }
   return { create };

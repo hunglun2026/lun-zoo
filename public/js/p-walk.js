@@ -14,7 +14,7 @@ Zoo.boot(async function (animals, meta) {
 
   let map;
   for (let k = 0; k < 2 && !map; k++) {
-    try { map = await fetch("/js/walk-map.json?v=50").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    try { map = await fetch("/js/walk-map.json?v=52").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
   }
   if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
@@ -107,7 +107,8 @@ Zoo.boot(async function (animals, meta) {
     q.receiveShadow = true;
     if (q !== world.terrain && !q.material.polygonOffset) q.castShadow = true;
   });
-  const actors = WalkActors.create(scene, world, (id) => !!Progress.get().seen[id], { herd: lite ? 0 : coarse ? 0.5 : 1 });
+  const actors = WalkActors.create(scene, world, (id) => !!Progress.get().seen[id], { herd: lite ? 0 : coarse ? 0.5 : 1, calm: calmPref });
+  actors.setRain(sky.kind === "rain");
   entries.forEach((e) => actors.add(e));
 
   const player = WalkPlayer.create(scene, camera, canvas, world);
@@ -130,6 +131,10 @@ Zoo.boot(async function (animals, meta) {
   const gate = WalkGate.create(scene, world, player, map, zoneInfo);
   const train = WalkTrain.create(scene, world, player, map, ui);
   const quiz = WalkQuiz.create(ui, actors, player, { world, map, mastery, busy: () => train.open });
+  const hunt = WalkHunt.create(scene, world, player, map, entries, zoneInfo, { lite, calm: calmPref, say: ui.say });
+  ui.extra = () => '<h3 style="margin:16px 0 4px">⭐ 星星尋寶</h3><p class="zy w-stars" style="margin:0">今天撿到 ' + hunt.starsToday() + " / " + hunt.starTotal + " 顆星星，沿著步道走就會撿到。</p>" + hunt.albumHtml();
+  ui.afterExtra = (el) => hunt.fixImgs(el);
+  const life = WalkLife.create(scene, world, player, { lite, coarse, calm: calmPref, kind: sky.kind, anchor: gate.pos });
   const crowd = WalkCrowd.create(scene, map, world, { count: lite ? 50 : coarse ? 100 : 170, shadow: shadowOn });
 
   // ---- 按鈕與鍵盤 ----
@@ -207,6 +212,8 @@ Zoo.boot(async function (animals, meta) {
     world.tick(dt, camera.position);
     keeper.update(dt, t);
     crowd.update(dt);
+    life.update(dt, t);
+    hunt.update(dt, t);
     gate.update(dt, camera);
     train.update(dt);
     sky.update(dt);
@@ -228,5 +235,5 @@ Zoo.boot(async function (animals, meta) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  window.__walk = { player, world, actors, ui, gate, quiz, train, sky, mastery, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
+  window.__walk = { player, world, actors, ui, hunt, life, gate, quiz, train, sky, mastery, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
 });

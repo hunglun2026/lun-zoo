@@ -6,7 +6,7 @@ window.WalkGate = (function () {
   "use strict";
   const KEY = "zoo-walk-gate";
   const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
-  const WALK = 6.2; // 公尺／秒，跟玩家走路速度一致，路標上的「約幾秒」才準
+  const WALK = 12.4; // 公尺／秒，跟玩家走路速度一致，路標上的「約幾秒」才準
 
   function loadDays() { try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); return s && Array.isArray(s.days) ? s.days : []; } catch (e) { return []; } }
   function saveDays(d) { try { localStorage.setItem(KEY, JSON.stringify({ days: d.slice(-400) })); } catch (e) { /* 無痕模式：這次還是只蓋一次 */ } }
