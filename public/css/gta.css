@@ -1,0 +1,19 @@
+/* 野生探險版：電影感調色、暗角、片頭字幕、任務橫幅、圓形小地圖。只在 body.gta 底下生效。 */
+body.gta #gl{filter:contrast(1.12) saturate(1.22) brightness(1.02)}
+body.gta #stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,transparent 55%,rgba(10,6,20,.55) 100%),linear-gradient(rgba(255,120,60,.07),rgba(40,80,160,.08))}
+body.gta .w-btn,body.gta .w-where,body.gta .w-hint{background:rgba(14,12,24,.72);color:#fff;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+body.gta .w-where small{color:#ffcf7a}
+body.gta .w-where{border-left:4px solid #ff4f9a}
+body.gta #w-mini{border-radius:50%;width:170px;height:auto;aspect-ratio:1;object-fit:cover;border:3px solid rgba(255,255,255,.85);box-shadow:0 0 0 3px rgba(14,12,24,.7),0 8px 24px rgba(0,0,0,.5)}
+body.gta .w-load{font-style:italic;letter-spacing:.3em;font-size:2rem}
+.gz-title{position:fixed;inset:0;display:grid;place-content:center;text-align:center;z-index:25;pointer-events:none;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.8);animation:gzIn 1s ease-out;transition:opacity 1s}
+.gz-title small{display:block;font-size:1.1rem;letter-spacing:.5em;color:#ffcf7a}
+.gz-title b{display:block;font-size:clamp(3rem,10vw,6.5rem);font-style:italic;font-weight:900;letter-spacing:.15em;background:linear-gradient(#ffd45e,#ff5aa0 60%,#7a5cff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px rgba(0,0,0,.6))}
+.gz-title.out{opacity:0}
+.gz-banner{position:fixed;left:0;right:0;bottom:22%;z-index:30;text-align:center;pointer-events:none;color:#ffd45e;text-shadow:0 3px 14px rgba(0,0,0,.85);animation:gzUp .5s ease-out;transition:opacity .7s}
+.gz-banner b{display:block;font-size:clamp(2rem,6vw,3.6rem);font-style:italic;font-weight:900;letter-spacing:.12em}
+.gz-banner span{display:block;color:#fff;font-size:1.1rem;letter-spacing:.2em}
+.gz-banner.out{opacity:0}
+@keyframes gzIn{from{opacity:0;transform:scale(1.12)}}
+@keyframes gzUp{from{opacity:0;transform:translateY(24px)}}
+@media (prefers-reduced-motion:reduce){.gz-title,.gz-banner{animation:none}}

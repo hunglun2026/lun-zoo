@@ -84,7 +84,8 @@ window.WalkLife = (function () {
       const seat = (i) => { const a = rnd(0, 6.28), r = rnd(3, 30); pos[i * 3] = player.x + Math.cos(a) * r; pos[i * 3 + 2] = player.z + Math.sin(a) * r; pos[i * 3 + 1] = world.heightAt(pos[i * 3], pos[i * 3 + 2]) + rnd(0.5, 3); };
       for (let i = 0; i < N; i++) { seat(i); ph.push(rnd(0, 6)); }
       const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(pos, 3));
-      const m = new T.PointsMaterial({ color: 0xfff08a, size: 0.42, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+      const dot = document.createElement("canvas"); dot.width = dot.height = 32; { const g2 = dot.getContext("2d"), gr = g2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,230,1)"); gr.addColorStop(0.35, "rgba(255,235,120,.55)"); gr.addColorStop(1, "rgba(255,220,80,0)"); g2.fillStyle = gr; g2.fillRect(0, 0, 32, 32); }
+      const m = new T.PointsMaterial({ map: new T.CanvasTexture(dot), alphaTest: 0.01, color: 0xfff08a, size: 0.9, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false, fog: false });
       const pts = new T.Points(g, m); pts.frustumCulled = false; scene.add(pts);
       parts.push((dt, t) => {
         for (let i = 0; i < N; i++) {
