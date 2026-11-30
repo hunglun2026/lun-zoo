@@ -345,6 +345,24 @@
     const stick = document.getElementById("w-stick");
     if (stick) { const upd = () => { P.input.run = Math.hypot(P.input.x, P.input.y) > 0.92; }; stick.addEventListener("pointermove", upd); ["pointerup", "pointercancel"].forEach((n) => stick.addEventListener(n, () => { P.input.run = false; })); }
 
+    // ================= 步道通道：被建築擋住的步道開出路 =================
+    // 線上掃描（2026-12-01）：沿全部步道每 1 公尺檢查，128 處、109 個步道節點會被「建築」格子擋住。
+    // 原因是 OpenStreetMap 的步道有些穿過建築（室內通道、有屋頂的通道、穿過館舍的路），但碰撞把建築整塊當牆。
+    // 做法：沿步道把被擋住的點與四周一圈格子標成可通行，其餘建築照樣擋；地圖範圍外（typeAt 為 0）不開，不會走出園區
+    const carve = new Set(), ck = (x, z) => Math.round(x / 2) + "," + Math.round(z / 2), RR = 0.55;
+    const rawBlocked = world.blocked;
+    const freeRaw = (x, z) => !rawBlocked(x + RR, z) && !rawBlocked(x - RR, z) && !rawBlocked(x, z + RR) && !rawBlocked(x, z - RR);
+    for (let a0 = 0; a0 < nodes.length; a0++) for (const b0 of adj[a0]) {
+      if (b0 < a0) continue;
+      const dx = nodes[b0][0] - nodes[a0][0], dz = nodes[b0][1] - nodes[a0][1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz)));
+      for (let k = 0; k <= n; k++) {
+        const x = nodes[a0][0] + dx * k / n, z = nodes[a0][1] + dz * k / n;
+        if (freeRaw(x, z) || world.typeAt(x, z) === 0) continue;
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) carve.add(ck(x + i * 2, z + j * 2));
+      }
+    }
+    world.blocked = (x, z) => rawBlocked(x, z) && !carve.has(ck(x, z));
+
     // ================= 卡住處理 =================
     // 按著方向（鍵盤或搖桿）卻 3 秒幾乎沒動，就自動送回最近的步道；也可以按 R 鍵或選單的「回到步道」
     function unstuck(auto3) {
@@ -461,6 +479,6 @@
       }, 120);
     }
 
-    W.ride = { board, auto, top, setTop, unstuck, goTo, planRoute, startPath, startGuide, banner: bannerMsg, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
+    W.ride = { board, auto, top, setTop, unstuck, carve, goTo, planRoute, startPath, startGuide, banner: bannerMsg, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
   }
 })();
