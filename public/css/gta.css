@@ -104,7 +104,7 @@ body.gta #w-menu,body.gta .gz-fab{display:none}
   body.gta #gz-fab-board.on{background:#ff4f9a}
   body.gta #gz-fab-cam.on{background:#38bdf8}
   body.gta #w-mini{top:max(64px,calc(env(safe-area-inset-top) + 58px));bottom:auto;width:min(132px,30vw)}
-  body.gta .w-hint{top:auto;bottom:calc(max(24px,env(safe-area-inset-bottom)) + 160px)}
+  body.gta .w-hint{top:auto;left:max(12px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 270px);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 160px)} /* 靠左、讓開右邊的小地圖與按鈕 */
   body.gta .w-act{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 214px)}
   body.gz-cam .w-jump,body.gz-cam #gz-fab-board,body.gz-cam #w-mini{display:none}
   #gz-shutter{top:auto;transform:none;right:max(18px,env(safe-area-inset-right));bottom:max(30px,calc(env(safe-area-inset-bottom) + 20px));width:76px;height:76px}
