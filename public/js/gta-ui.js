@@ -18,6 +18,8 @@
       ["🧭", "空照地圖視角", () => ride.setTop(!ride.top.on)],
       ["👁", "換視角（第一人稱）", () => $("w-view").click()],
       ["🙈", "隱藏介面", () => setHide(true)],
+      ["🆘", "卡住了？回到步道（R）", () => ride.unstuck(false)],
+      ["📊", "顯示效能（FPS）", () => toggleFps()],
       ["🌱", "切換年級", () => $("w-grade").click()],
       ["🧱", "經典積木版", () => { location.href = "/walk"; }],
       ["🏠", "離開", () => { location.href = "/home"; }],
@@ -35,6 +37,21 @@
     $("gz-fab-cam").onclick = () => photo.setCam(!photo.cam.on);
     $("w-top").onclick = () => ride.setTop(!ride.top.on);
     setInterval(() => { $("gz-fab-board").classList.toggle("on", ride.board.on); $("gz-fab-cam").classList.toggle("on", photo.cam.on); }, 300);
+
+    // ---------- 效能顯示：網址加 #fps=1 或從選單開，看實際每秒幾張畫面（判斷卡不卡用）----------
+    let fpsEl = null;
+    function toggleFps() {
+      if (fpsEl) { fpsEl.remove(); fpsEl = null; return; }
+      fpsEl = document.createElement("div"); fpsEl.id = "gz-fps"; $("stage").appendChild(fpsEl);
+      let n = 0, t = performance.now(); const tick = () => { if (!fpsEl) return; n++; requestAnimationFrame(tick); }; tick();
+      const id = setInterval(() => {
+        if (!fpsEl) { clearInterval(id); return; }
+        const now = performance.now(), fps = Math.round(n / ((now - t) / 1000)); n = 0; t = now;
+        const i = W.renderer.info; fpsEl.textContent = fps + " FPS　繪製 " + i.render.calls + "　三角形 " + Math.round(i.render.triangles / 1000) + "k　畫質等級 " + (W.quality || 0);
+        fpsEl.style.color = fps >= 45 ? "#9dffb0" : fps >= 28 ? "#ffe066" : "#ff8a8a";
+      }, 1000);
+    }
+    if (Zoo.hashParams().fps === "1") toggleFps();
 
     // ---------- 隱藏介面（拍照、截圖、投影用）----------
     function setHide(on) { document.body.classList.toggle("gz-hideui", on); $("gz-showui").hidden = !on; if (on) closeMenu(); }

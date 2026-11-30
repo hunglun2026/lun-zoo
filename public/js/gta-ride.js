@@ -345,13 +345,35 @@
     const stick = document.getElementById("w-stick");
     if (stick) { const upd = () => { P.input.run = Math.hypot(P.input.x, P.input.y) > 0.92; }; stick.addEventListener("pointermove", upd); ["pointerup", "pointercancel"].forEach((n) => stick.addEventListener(n, () => { P.input.run = false; })); }
 
+    // ================= 卡住處理 =================
+    // 按著方向（鍵盤或搖桿）卻 3 秒幾乎沒動，就自動送回最近的步道；也可以按 R 鍵或選單的「回到步道」
+    function unstuck(auto3) {
+      const n = nearest(P.x, P.z), nd = nodes[n.id]; if (!nd) return;
+      cancelAuto(); board.speed = 0; P.teleport(nd[0], nd[1]);
+      say(auto3 ? "剛才好像卡住了，已經帶你回到最近的步道" : "回到最近的步道了");
+    }
+    const held = new Set();
+    addEventListener("keydown", (e) => { if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) held.add(e.code); });
+    addEventListener("keyup", (e) => held.delete(e.code));
+    addEventListener("blur", () => held.clear());
+    let sk = { x: P.x, z: P.z, t: 0 };
+    setInterval(() => {
+      if (document.hidden) return;
+      const trying = held.size > 0 || Math.hypot(P.input.x, P.input.y) > 0.5;
+      if (!trying || P.paused || auto.path || top.on || P.jy > 0.05) { sk = { x: P.x, z: P.z, t: 0 }; return; }
+      if (Math.hypot(P.x - sk.x, P.z - sk.z) > 1.5) { sk = { x: P.x, z: P.z, t: 0 }; return; }
+      sk.t += 0.5;
+      if (sk.t === 1.5) say("好像卡住了？按 R 鍵，或選單的「回到步道」，就會回到最近的步道");
+      if (sk.t >= 3) { unstuck(true); sk = { x: P.x, z: P.z, t: 0 }; }
+    }, 500);
+
     // ================= 按鈕與鍵盤 =================
     const bb = document.getElementById("w-board");
     if (bb) bb.onclick = () => setBoard(!board.on);
     addEventListener("keydown", (e) => {
       if (e.target.closest && e.target.closest("input,textarea,select")) return;
       if (W.ui.open) return;
-      if (e.code === "KeyB") setBoard(!board.on); else if (e.code === "KeyN") setTop(!top.on);
+      if (e.code === "KeyB") setBoard(!board.on); else if (e.code === "KeyN") setTop(!top.on); else if (e.code === "KeyR") unstuck(false);
     });
     // ================= 全園地圖：選擇步行目的地、放大縮小 =================
     // 參考「木柵散步誌」的地圖：右邊一排步行目的地，點了就自動走過去（在滑板上就自動溜過去）。
@@ -439,6 +461,6 @@
       }, 120);
     }
 
-    W.ride = { board, auto, top, setTop, goTo, planRoute, startPath, startGuide, banner: bannerMsg, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
+    W.ride = { board, auto, top, setTop, unstuck, goTo, planRoute, startPath, startGuide, banner: bannerMsg, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
   }
 })();
