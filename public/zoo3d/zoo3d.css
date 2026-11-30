@@ -1,0 +1,24 @@
+/* 亮色 3D 版（/zoo3d）：把野生探險版（css/gta.css）的暗色電影風換成明亮清爽。只在 body.z3 底下生效，後載入所以蓋過 body.gta 的規則。 */
+body.z3 #gl{filter:saturate(1.06) brightness(1.03)}
+body.z3 #stage::after{display:none}
+body.z3 .w-btn,body.z3 .w-where,body.z3 .w-hint{background:rgba(255,255,255,.86);color:#1d2c3a;border:1px solid rgba(40,90,130,.2);backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(30,70,110,.12)}
+body.z3 .w-where small{color:#c2570c}
+body.z3 .w-where{border-left:4px solid #19a974}
+body.z3 #w-mini,body.z3 #gz-route-mini{border:3px solid #fff;box-shadow:0 0 0 3px rgba(40,90,130,.35),0 8px 24px rgba(30,70,110,.3)}
+body.z3 .w-load{font-style:normal;font-weight:800;letter-spacing:.2em;color:#1d2c3a;text-shadow:0 2px 14px rgba(255,255,255,.9)}
+body.z3 .gz-title{display:none}
+body.z3 #w-board.on,body.z3 .gz-tele.on{background:#19a974;color:#fff;border-color:#fff}
+body.z3 .gz-fab{background:rgba(255,255,255,.9);color:#1d2c3a;border-color:#fff}
+/* 現在幾點：頁首下方靠中間的小標籤 */
+.z3-clock{position:absolute;left:50%;bottom:max(46px,calc(env(safe-area-inset-bottom) + 40px));transform:translateX(-50%);z-index:5;padding:5px 14px;border-radius:999px;background:rgba(255,255,255,.88);color:#1d2c3a;font-weight:700;font-size:.9rem;box-shadow:0 2px 10px rgba(30,70,110,.15);pointer-events:none;white-space:nowrap}
+.z3-clock:empty{display:none}
+/* 面板與選單、圖鑑、任務條：深色底換成亮色底 */
+body.z3 #gz-radar,body.z3 #gz-menu,body.z3 #gz-dex,body.z3 #gz-qhud{background:rgba(255,255,255,.92);color:#1d2c3a;border:1px solid rgba(40,90,130,.2);box-shadow:0 4px 18px rgba(30,70,110,.18)}
+body.z3 #gz-radar .gz-r-h,body.z3 .gz-dex-h button,body.z3 #gz-menu button,body.z3 #gz-dex *{color:#1d2c3a}
+body.z3 #gz-radar .gz-r-h i{color:#c2570c}
+body.z3 #gz-menu button:hover{background:rgba(25,169,116,.14)}
+body.z3 .gz-dex-h button{background:rgba(40,90,130,.1)}
+body.z3 #gz-qhud b{color:#c2570c}
+body.z3 #gz-qhud i{background:rgba(40,90,130,.15)}
+body.z3 #gz-dex-q{background:#fff;color:#1d2c3a;border-color:rgba(40,90,130,.3)}
+body.z3 #gz-dex-q::placeholder{color:#6b7c8c}
