@@ -4,7 +4,7 @@ body.gta #stage::after{content:"";position:absolute;inset:0;pointer-events:none;
 body.gta .w-btn,body.gta .w-where,body.gta .w-hint{background:rgba(14,12,24,.72);color:#fff;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px)}
 body.gta .w-where small{color:#ffcf7a}
 body.gta .w-where{border-left:4px solid #ff4f9a}
-body.gta #w-mini{border-radius:50%;width:170px;height:auto;aspect-ratio:1;object-fit:cover;border:3px solid rgba(255,255,255,.85);box-shadow:0 0 0 3px rgba(14,12,24,.7),0 8px 24px rgba(0,0,0,.5)}
+body.gta #w-mini,body.gta #gz-route-mini{border-radius:50%;width:170px;height:auto;aspect-ratio:1;object-fit:cover;border:3px solid rgba(255,255,255,.85);box-shadow:0 0 0 3px rgba(14,12,24,.7),0 8px 24px rgba(0,0,0,.5)}
 body.gta .w-load{font-style:italic;letter-spacing:.3em;font-size:2rem}
 .gz-title{position:fixed;inset:0;display:grid;place-content:center;text-align:center;z-index:25;pointer-events:none;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.8);animation:gzIn 1s ease-out;transition:opacity 1s}
 .gz-title small{display:block;font-size:1.1rem;letter-spacing:.5em;color:#ffcf7a}
@@ -103,10 +103,10 @@ body.gta #w-menu,body.gta .gz-fab{display:none}
   body.gta #gz-fab-cam{right:max(27px,env(safe-area-inset-right));bottom:calc(max(30px,calc(env(safe-area-inset-bottom) + 20px)) + 94px)}
   body.gta #gz-fab-board.on{background:#ff4f9a}
   body.gta #gz-fab-cam.on{background:#38bdf8}
-  body.gta #w-mini{top:max(64px,calc(env(safe-area-inset-top) + 58px));bottom:auto;width:min(132px,30vw)}
+  body.gta #w-mini,body.gta #gz-route-mini{top:max(64px,calc(env(safe-area-inset-top) + 58px));bottom:auto;width:min(132px,30vw)}
   body.gta .w-hint{top:auto;left:max(12px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 270px);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 160px)} /* 靠左、讓開右邊的小地圖與按鈕 */
   body.gta .w-act{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 214px)}
-  body.gz-cam .w-jump,body.gz-cam #gz-fab-board,body.gz-cam #w-mini{display:none}
+  body.gz-cam .w-jump,body.gz-cam #gz-fab-board,body.gz-cam #w-mini,body.gz-cam #gz-route-mini{display:none}
   #gz-shutter{top:auto;transform:none;right:max(18px,env(safe-area-inset-right));bottom:max(30px,calc(env(safe-area-inset-bottom) + 20px));width:76px;height:76px}
 }
 .gz-pulse{border-color:#ffcf7a!important;animation:gzPulse 1s ease-in-out infinite}
@@ -127,4 +127,13 @@ body.gta #w-menu,body.gta .gz-fab{display:none}
 #gz-dex-l em{font-style:normal;opacity:.75;text-align:right;font-variant-numeric:tabular-nums;font-size:.85rem}
 #gz-showui{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:45;opacity:.6}
 #gz-showui[hidden]{display:none}
-body.gz-hideui .w-top,body.gz-hideui #w-mini,body.gz-hideui #gz-radar,body.gz-hideui .w-stick,body.gz-hideui .w-jump,body.gz-hideui .gz-fab,body.gz-hideui .w-hint,body.gz-hideui .w-credit,body.gz-hideui #gz-menu,body.gz-hideui #gz-dex{display:none!important}
+body.gz-hideui .w-top,body.gz-hideui #w-mini,body.gz-hideui #gz-route-mini,body.gz-hideui #gz-radar,body.gz-hideui .w-stick,body.gz-hideui .w-jump,body.gz-hideui .gz-fab,body.gz-hideui .w-hint,body.gz-hideui .w-credit,body.gz-hideui #gz-menu,body.gz-hideui #gz-dex{display:none!important}
+
+/* 地圖上的路線（gta-ride.js）：地圖與路線層疊，路線資訊列在地圖上方 */
+body.gta .gz-stack{position:relative}
+body.gta .gz-stack>canvas:first-child{display:block;width:100%}
+body.gta .gz-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+body.gta .gz-route{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:8px 12px;border-radius:12px;background:#fff3d6;color:#23332b;font-weight:700}
+body.gta .gz-route[hidden]{display:none}
+body.gta .gz-route span{flex:1 1 220px}
+#gz-route-mini{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));pointer-events:none;border-color:transparent!important;box-shadow:none!important;background:none!important}

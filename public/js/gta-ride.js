@@ -153,10 +153,10 @@
       rGeo.attributes.position.needsUpdate = true; rGeo.attributes.uv.needsUpdate = true; rGeo.setDrawRange(0, (s.length - 1) * 6);
     }
     function cancelAuto() { auto.path = null; ribbon.visible = false; ring.visible = false; }
-    function goTo(tx, tz) {
-      if (P.paused) return;
+    // 規劃路線：只算不走。回傳 { path, note, len }；地圖預覽路線與「出發」共用
+    function planRoute(tx, tz) {
       const direct = Math.hypot(tx - P.x, tz - P.z) < 18;
-      let path = null;
+      let path = null, note = "";
       if (!direct && nodes.length) {
         const s = nearest(P.x, P.z), g = nearest(tx, tz);
         const route = s.d < 70 && g.d < 70 ? astar(s.id, g.id) : null;
@@ -164,13 +164,23 @@
           path = route.map((id) => ({ x: nodes[id][0], z: nodes[id][1] }));
           if (path.length > 1 && Math.hypot(P.x - path[1].x, P.z - path[1].z) < Math.hypot(path[0].x - path[1].x, path[0].z - path[1].z)) path.shift(); // 玩家已經比起點更靠近下一點，不用先走回頭路
           if (g.d > 6 && g.d < 28 && !world.blocked(tx, tz)) path.push({ x: tx, z: tz }); // 點的是步道旁邊的空地，最後走過去
-          else if (g.d >= 28) say("那裡不是步道，先帶你走到最近的步道");
-        } else say("找不到走過去的步道，改用直線走過去");
+          else if (g.d >= 28) note = "那裡不是步道，先帶你走到最近的步道";
+        } else note = "找不到走過去的步道，改用直線走過去";
       }
       if (!path) path = [{ x: tx, z: tz }];
+      let len = 0, px = P.x, pz = P.z; path.forEach((q) => { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; });
+      return { path, note, len };
+    }
+    function startPath(path) {
       auto.path = path; auto.i = 0; auto.v = Math.hypot(P.vx, P.vz); auto.chkT = 0; auto.chkX = P.x; auto.chkZ = P.z;
       const e = path[path.length - 1]; ring.position.set(e.x, world.heightAt(e.x, e.z) + 0.4, e.z); ring.visible = true;
       drawRibbon(); ribbon.visible = true;
+    }
+    function goTo(tx, tz) {
+      if (P.paused) return;
+      const r = planRoute(tx, tz);
+      if (r.note) say(r.note);
+      startPath(r.path);
       say("自動走過去，推搖桿或按方向鍵就會停下來");
     }
     function autoDrive(dt) {
@@ -327,9 +337,30 @@
     // 地圖本身是 walk-ui.js 每次開啟時重畫的，所以用 MutationObserver 在它畫完後改裝，不動原檔
     const bigBody = document.getElementById("w-bigmap-body"), bigDlg = document.getElementById("w-bigmap");
     let tele = false; // 預設步行；按「直接傳送」才瞬間移動
+    // 點目的地：先在地圖上畫出路線與距離，按「出發」才走（跟參考站一樣看得到路線）；傳送模式則直接過去
+    let ov = null, bar = null, pending = null;
+    const ex = W.world.extent, EW = ex.X1 - ex.X0, EH = ex.Z1 - ex.Z0;
+    function strokeRoute(g, pts, k, dash) {
+      g.lineJoin = g.lineCap = "round"; g.setLineDash([]);
+      g.beginPath(); pts.forEach((q, n) => (n ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.strokeStyle = "#fff"; g.lineWidth = 9 * k; g.stroke();
+      if (dash) g.setLineDash([12 * k, 8 * k]);
+      g.beginPath(); pts.forEach((q, n) => (n ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.strokeStyle = "#ff8a00"; g.lineWidth = 5 * k; g.stroke(); g.setLineDash([]);
+      const e = pts[pts.length - 1]; g.beginPath(); g.arc(e[0], e[1], 10 * k, 0, 6.283); g.fillStyle = "#e0342a"; g.fill(); g.lineWidth = 3 * k; g.strokeStyle = "#fff"; g.stroke();
+    }
+    const toPx = (x, z, cv) => [((x - ex.X0) / EW) * cv.width, ((z - ex.Z0) / EH) * cv.height];
+    function showRoute(x, z, say2) {
+      if (!ov || !bar) return;
+      const r = planRoute(x, z); pending = { r, say2 };
+      const g = ov.getContext("2d"); g.clearRect(0, 0, ov.width, ov.height);
+      strokeRoute(g, [[P.x, P.z]].concat(r.path.map((q) => [q.x, q.z])).map((q) => toPx(q[0], q[1], ov)), ov.width / 700, true);
+      const real = Math.max(1, Math.round(r.len / 80)), game = Math.max(5, Math.round(r.len / (board.on ? 34 : 22)));
+      bar.firstChild.textContent = "約 " + Math.round(r.len) + " 公尺，真實走路約 " + real + " 分鐘，這裡約 " + game + " 秒就到" + (r.note ? "（" + r.note + "）" : "");
+      bar.hidden = false;
+    }
+    function clearRoute() { pending = null; if (ov) ov.getContext("2d").clearRect(0, 0, ov.width, ov.height); if (bar) bar.hidden = true; }
     function dest(x, z, say2) {
-      bigDlg.close();
-      setTimeout(() => { if (tele) { cancelAuto(); P.teleport(x, z); } else { goTo(x, z); if (say2) say(say2); } }, 80); // close 事件是下一刻才處理，等玩家解除暫停
+      if (tele) { bigDlg.close(); setTimeout(() => { cancelAuto(); P.teleport(x, z); }, 80); return; } // close 事件是下一刻才處理，等玩家解除暫停
+      showRoute(x, z, say2);
     }
     function upgradeMap() {
       const c = document.getElementById("wm-c"), chips = document.getElementById("wm-z");
@@ -337,22 +368,30 @@
       const wrap = document.createElement("div"); wrap.className = "gz-mapwrap";
       const view = document.createElement("div"); view.className = "gz-mapview";
       const side = document.createElement("div"); side.className = "gz-mapside";
-      c.parentNode.insertBefore(wrap, c); view.appendChild(c); wrap.append(view, side);
-      // 放大縮小：改畫布的顯示寬度，外框可捲動；點擊座標用實際顯示大小換算，所以放大後仍然點得準
+      const stack = document.createElement("div"); stack.className = "gz-stack"; // 地圖和路線層疊在一起，一起放大縮小
+      ov = document.createElement("canvas"); ov.className = "gz-ov"; ov.width = c.width; ov.height = c.height;
+      c.parentNode.insertBefore(wrap, c); stack.append(c, ov); view.appendChild(stack); wrap.append(view, side);
+      // 放大縮小：改疊層的顯示寬度，外框可捲動；點擊座標用實際顯示大小換算，所以放大後仍然點得準
       let zoom = 1; const tools = document.createElement("div"); tools.className = "gz-zoom";
       const lab = document.createElement("button"); lab.type = "button"; lab.className = "btn"; lab.textContent = "100%";
       const mk = (t, f) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = t; b.onclick = f; return b; };
-      const setZ = (z) => { zoom = clamp(z, 1, 3); c.style.width = zoom * 100 + "%"; lab.textContent = Math.round(zoom * 100) + "%"; };
+      const setZ = (z) => { zoom = clamp(z, 1, 3); stack.style.width = zoom * 100 + "%"; lab.textContent = Math.round(zoom * 100) + "%"; };
       lab.onclick = () => setZ(1);
       tools.append(mk("縮小", () => setZ(zoom - 0.5)), lab, mk("放大", () => setZ(zoom + 0.5)));
       wrap.parentNode.insertBefore(tools, wrap); // 放在整個橫排容器上面，不然會變成地圖左邊的一欄
-      // 點地圖：走過去（或傳送）
-      const toXZ = (ev) => { const r = c.getBoundingClientRect(), e = W.world.extent; return [e.X0 + ((ev.clientX - r.left) / r.width) * (e.X1 - e.X0), e.Z0 + ((ev.clientY - r.top) / r.height) * (e.Z1 - e.Z0)]; };
+      // 路線資訊列：距離、真實走路時間、出發與取消
+      bar = document.createElement("div"); bar.className = "gz-route"; bar.hidden = true; bar.innerHTML = "<span></span>";
+      const go = document.createElement("button"); go.type = "button"; go.className = "btn primary"; go.textContent = "🚶 出發";
+      go.onclick = () => { const pd = pending; if (!pd) return; bigDlg.close(); setTimeout(() => { startPath(pd.r.path); say(pd.say2 || "自動走過去，推搖桿或按方向鍵就會停下來"); }, 80); };
+      const no = document.createElement("button"); no.type = "button"; no.className = "btn"; no.textContent = "取消"; no.onclick = clearRoute;
+      bar.append(go, no); wrap.parentNode.insertBefore(bar, wrap);
+      // 點地圖：畫出路線（或傳送）
+      const toXZ = (ev) => { const r = c.getBoundingClientRect(); return [ex.X0 + ((ev.clientX - r.left) / r.width) * EW, ex.Z0 + ((ev.clientY - r.top) / r.height) * EH]; };
       c.onclick = (ev) => { const [x, z] = toXZ(ev); dest(x, z); };
-      // 右邊：步行目的地清單（館區沿用原本的按鈕，換成走過去，再加入口廣場）
+      // 右邊：步行目的地清單（館區沿用原本的按鈕，換成畫路線，再加入口廣場）
       side.innerHTML = "<h3>選擇步行目的地</h3>";
       const gp = W.gate && W.gate.pos;
-      if (gp) { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "🎫 入口廣場"; b.onclick = () => dest(gp[0] - 24, gp[1]); chips.prepend(b); }
+      if (gp) { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "🎫 入口廣場"; b.onclick = () => dest(gp[0] - 24, gp[1], "走去入口廣場，推搖桿就會停下來"); chips.prepend(b); }
       [...chips.querySelectorAll("button")].forEach((b) => {
         const key = map.zoneOrder.find((k) => ZINFO[k] && b.textContent.includes(ZINFO[k].name)); if (!key) return; // 用名字對館區，不靠順序
         const zm = map.zones[key], sl = zm.slots[0];
@@ -362,9 +401,23 @@
       const tb = document.createElement("button"); tb.type = "button"; tb.className = "btn gz-tele"; tb.textContent = "⚡ 直接傳送：關";
       tb.onclick = () => { tele = !tele; tb.textContent = "⚡ 直接傳送：" + (tele ? "開" : "關"); tb.classList.toggle("on", tele); };
       side.appendChild(tb);
+      pending = null;
     }
     if (bigBody) new MutationObserver(upgradeMap).observe(bigBody, { childList: true });
 
-    W.ride = { board, auto, top, setTop, goTo, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
+    // 走路途中，小地圖上也畫出剩下的路線，看得出還有多遠
+    const mm = document.getElementById("w-mini");
+    if (mm) {
+      const ro = document.createElement("canvas"); ro.id = "gz-route-mini"; ro.width = mm.width; ro.height = mm.height; mm.after(ro);
+      let had = false;
+      setInterval(() => {
+        if (document.hidden) return;
+        const has = !!auto.path; if (!has && !had) return;
+        const g = ro.getContext("2d"); g.clearRect(0, 0, ro.width, ro.height); had = has; if (!has) return;
+        strokeRoute(g, [[P.x, P.z]].concat(auto.path.slice(auto.i).map((q) => [q.x, q.z])).map((q) => toPx(q[0], q[1], ro)), ro.width / 240, false);
+      }, 120);
+    }
+
+    W.ride = { board, auto, top, setTop, goTo, planRoute, startPath, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
   }
 })();
