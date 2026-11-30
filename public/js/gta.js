@@ -15,13 +15,13 @@
     try { const c = document.createElement("canvas"); c.width = c.height = 8; const g = c.getContext("2d"); g.drawImage(tx.image, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; return Math.max(0.15, s / 64); } catch (e) { return 0.5; }
   }
   // 把「亮度細節」乘進材質：細節 = 圖片亮度 / 平均亮度，強度 amt，每 scale 公尺重複一次
-  function addDetail(mat, tx, scale, amt) {
+  function addDetail(mat, tx, scale, amt, lo, hi, macro) {
     const avg = avgLum(tx);
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.dTex = { value: tx }; sh.uniforms.dScale = { value: 1 / scale }; sh.uniforms.dAvg = { value: avg }; sh.uniforms.dAmt = { value: amt };
+      sh.uniforms.dTex = { value: tx }; sh.uniforms.dScale = { value: 1 / scale }; sh.uniforms.dAvg = { value: avg }; sh.uniforms.dAmt = { value: amt }; sh.uniforms.dLo = { value: lo ?? 0.45 }; sh.uniforms.dHi = { value: hi ?? 1.9 };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;uniform sampler2D dTex;uniform float dScale,dAvg,dAmt;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\n{vec2 uv=abs(vWp.y)>0.0?vec2(vWp.x,vWp.z)*dScale:vec2(0.);vec3 dc=texture2D(dTex,uv).rgb;vec3 dc2=texture2D(dTex,uv*0.23+0.37).rgb;float l=dot(dc,vec3(.3,.59,.11))*0.6+dot(dc2,vec3(.3,.59,.11))*0.4;diffuseColor.rgb*=mix(1.,clamp(l/dAvg,0.45,1.9),dAmt);}");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;uniform sampler2D dTex;uniform float dScale,dAvg,dAmt,dLo,dHi;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\n{vec2 uv=abs(vWp.y)>0.0?vec2(vWp.x,vWp.z)*dScale:vec2(0.);vec3 dc=texture2D(dTex,uv).rgb;vec3 dc2=texture2D(dTex,uv*0.23+0.37).rgb;float l=dot(dc,vec3(.3,.59,.11))*0.6+dot(dc2,vec3(.3,.59,.11))*0.4;diffuseColor.rgb*=mix(1.,clamp(l/dAvg,dLo,dHi),dAmt);"+(macro?"float m=sin(vWp.x*0.035)*cos(vWp.z*0.035)*.5+.5;diffuseColor.rgb*=mix(vec3(.88,1.02,1.06),vec3(1.08,1.04,.88),m);":"")+"}");
     };
     mat.needsUpdate = true;
   }
@@ -29,13 +29,71 @@
     const b = document.createElement("div"); b.className = "gz-banner"; b.innerHTML = "<b>" + txt + "</b>" + (sub ? "<span>" + sub + "</span>" : ""); document.body.appendChild(b);
     setTimeout(() => b.classList.add("out"), 2600); setTimeout(() => b.remove(), 3300);
   }
+  // ---- 角色輪廓光：背光時邊緣勾一圈亮邊，黃昏也找得到自己（只改材質，沒有額外繪製）----
+  function rim(mat, hex, k) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uRimC = { value: new T.Color(hex) }; sh.uniforms.uRimK = { value: k };
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uRimC;uniform float uRimK;")
+        .replace("#include <dithering_fragment>", "{float rm=1.-max(dot(normalize(vViewPosition),normal),0.);gl_FragColor.rgb+=uRimC*pow(rm,3.2)*uRimK;}\n#include <dithering_fragment>");
+    };
+    mat.needsUpdate = true;
+  }
+  function glowTex() {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.4, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  // 玩家腳下的光圈：走路是淡淡的暖白、上滑板是青藍螢光、下坡衝很快轉金橘
+  function rimAndGlow(W, scene) {
+    const P = W.player;
+    P.avatar.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshLambertMaterial) rim(o.material, 0x7dd3fc, 0.5); });
+    const gm = new T.MeshBasicMaterial({ map: glowTex(), color: 0xfff1d6, transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+    const gl = new T.Mesh(new T.PlaneGeometry(3.2, 4), gm); gl.rotation.x = -Math.PI / 2; gl.renderOrder = 4; scene.add(gl);
+    (function loop() {
+      gl.visible = !P.fpv; gl.position.set(P.x, P.y + 0.12, P.z); gl.rotation.z = -P.heading;
+      const r = W.ride, on = !!(r && r.board.on), sp = Math.hypot(P.vx, P.vz);
+      gm.color.set(on ? (sp > 45 ? 0xff8800 : 0x00f0ff) : 0xfff1d6); gm.opacity = on ? 0.55 : 0.28;
+      requestAnimationFrame(loop);
+    })();
+  }
+  // 步道路燈：沿全部步道約每 55 公尺一座。桿子、燈頭、地上的光斑各用一次繪製（實例化），不用真的點光源
+  function lamps(W, scene) {
+    const pts = [], GAP = 55;
+    W.map.paths.forEach((pa) => {
+      const q = pa.p; if (!q || q.length < 2) return; let acc = GAP * 0.5;
+      for (let i = 1; i < q.length; i++) {
+        const [x0, z0] = q[i - 1], [x1, z1] = q[i], L = Math.hypot(x1 - x0, z1 - z0); if (!L) continue;
+        for (; acc < L; acc += GAP) {
+          const nx = -(z1 - z0) / L * 2.6, nz = (x1 - x0) / L * 2.6, k = acc / L, x = x0 + (x1 - x0) * k + nx, z = z0 + (z1 - z0) * k + nz;
+          if (!W.world.blocked(x, z) && W.world.typeAt(x, z) !== W.world.WATER && pts.every((p) => Math.hypot(p[0] - x, p[1] - z) > 30)) pts.push([x, z]);
+        }
+        acc -= L;
+      }
+    });
+    if (!pts.length) return;
+    const n = pts.length, m4 = new T.Matrix4();
+    const pole = new T.InstancedMesh(new T.CylinderGeometry(0.07, 0.1, 4.4, 6), new T.MeshLambertMaterial({ color: "#2a2a33" }), n);
+    const head = new T.InstancedMesh(new T.SphereGeometry(0.3, 8, 6), new T.MeshBasicMaterial({ color: "#ffd27a", fog: false }), n);
+    const pool = new T.InstancedMesh(new T.CircleGeometry(5.5, 20), new T.MeshBasicMaterial({ map: glowTex(), color: 0xffa640, transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), n);
+    pts.forEach(([x, z], i) => {
+      const y = W.world.heightAt(x, z);
+      m4.makeTranslation(x, y + 2.2, z); pole.setMatrixAt(i, m4);
+      m4.makeTranslation(x, y + 4.5, z); head.setMatrixAt(i, m4);
+      m4.makeRotationX(-Math.PI / 2).setPosition(x, y + 0.3, z); pool.setMatrixAt(i, m4);
+    });
+    [pole, head, pool].forEach((o) => { o.frustumCulled = false; scene.add(o); });
+  }
   async function start(W) {
     const r = W.renderer;
-    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
+    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
     const [grass, wall] = await Promise.all([load("/img/gta/tex-grass.webp?v=1"), load("/img/gta/tex-wall.webp?v=1")]);
     const scene = W.world.terrain.parent;
-    if (grass) addDetail(W.world.terrain.material, grass, 7, 1.4);
+    if (grass) addDetail(W.world.terrain.material, grass, 7, 1, 0.8, 1.14, true); // 草地亮度夾在 0.8～1.14：保留質感但不再有大片死黑
     if (wall) scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshLambertMaterial && o.material.vertexColors && o !== W.world.terrain) addDetail(o.material, wall, 4, 1.2); });
+    // 黃昏補光：冷紫天光加暖綠地光（冷暖互補），陰影不死黑
+    if (W.sky && W.sky.kind === "dusk") scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set(0xd5c8ea); o.groundColor.set(0x7f8f5c); o.intensity = 1.12; } });
+    rimAndGlow(W, scene);
+    if (W.sky && W.sky.kind === "dusk") lamps(W, scene);
     // 片頭字幕
     const ti = document.createElement("div"); ti.className = "gz-title"; ti.innerHTML = "<small>臺北市立動物園</small><b>野生探險</b>"; document.body.appendChild(ti);
     setTimeout(() => ti.classList.add("out"), 3200); setTimeout(() => ti.remove(), 4200);
