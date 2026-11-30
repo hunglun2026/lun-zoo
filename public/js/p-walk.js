@@ -14,7 +14,7 @@ Zoo.boot(async function (animals, meta) {
 
   let map;
   for (let k = 0; k < 2 && !map; k++) {
-    try { map = await fetch("/js/walk-map.json?v=53").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    try { map = await fetch("/js/walk-map.json?v=54").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { await new Promise((r) => setTimeout(r, 1200)); }
   }
   if (!map) { fail("園區地圖載入失敗了，請檢查網路後重新整理。"); return; }
@@ -235,5 +235,5 @@ Zoo.boot(async function (animals, meta) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  window.__walk = { player, world, actors, ui, hunt, life, gate, quiz, train, sky, mastery, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
+  window.__walk = { map, camera, player, world, actors, ui, hunt, life, gate, quiz, train, sky, mastery, entries, renderer, keeper, degrade, quality: 0 }; // 自動測試與除錯用
 });

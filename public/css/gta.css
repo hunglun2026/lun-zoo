@@ -17,3 +17,25 @@ body.gta .w-load{font-style:italic;letter-spacing:.3em;font-size:2rem}
 @keyframes gzIn{from{opacity:0;transform:scale(1.12)}}
 @keyframes gzUp{from{opacity:0;transform:translateY(24px)}}
 @media (prefers-reduced-motion:reduce){.gz-title,.gz-banner{animation:none}}
+
+/* ===== 自由移動：滑板、探索雷達、館區橫幅、速度線（gta-ride.js）===== */
+body.gta #w-board.on{background:#ff4f9a;border-color:#fff}
+#gz-radar{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(70px,calc(env(safe-area-inset-top) + 64px));z-index:6;width:min(210px,52vw);background:rgba(14,12,24,.72);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:.82rem;overflow:hidden}
+#gz-radar .gz-r-h{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;font:inherit;font-weight:800;color:#fff;background:none;border:0;padding:7px 10px;cursor:pointer;text-align:left}
+#gz-radar .gz-r-h i{font-style:normal;font-size:.7rem;color:#ffcf7a;letter-spacing:.1em}
+#gz-radar ul{list-style:none;margin:0;padding:0 10px 8px}
+#gz-radar li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:center;padding:2px 0}
+#gz-radar li b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gz-radar li em{font-style:normal;opacity:.8;font-variant-numeric:tabular-nums}
+#gz-radar .gz-ar{display:inline-block;font-style:normal;font-weight:900;text-align:center;transition:transform .1s linear}
+#gz-radar .n0{color:#ffb800}#gz-radar .n1{color:#38bdf8}#gz-radar .n3{color:#94a3b8}
+#gz-radar.min ul{display:none}
+.gz-zone{position:absolute;left:0;right:0;top:18%;z-index:30;text-align:center;pointer-events:none;color:#fff;text-shadow:0 3px 16px rgba(0,0,0,.9)}
+.gz-zone[hidden]{display:none}
+.gz-zone b{display:block;font-size:clamp(1.8rem,5.4vw,3.2rem);font-weight:900;font-style:italic;letter-spacing:.14em;color:var(--zc,#ffd45e)}
+.gz-zone span{display:inline-block;margin-top:6px;padding-top:6px;border-top:2px solid var(--zc,#ffd45e);font-size:1rem;letter-spacing:.22em}
+.gz-zone.show{animation:gzZone 3s ease-out forwards}
+@keyframes gzZone{0%{opacity:0;transform:scale(.92)}13%{opacity:1;transform:scale(1)}80%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-10px)}}
+#gz-speed{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 5deg,rgba(255,255,255,.28) 5.3deg 6deg,rgba(255,255,255,0) 6.3deg 11deg);-webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 40%,#000 85%);mask-image:radial-gradient(circle at 50% 50%,transparent 40%,#000 85%)}
+@media (max-width:640px){#gz-radar{top:max(112px,calc(env(safe-area-inset-top) + 106px));width:min(190px,48vw);font-size:.76rem}}
+@media (prefers-reduced-motion:reduce){.gz-zone.show{animation:none}}

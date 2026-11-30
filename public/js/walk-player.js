@@ -121,12 +121,14 @@ window.WalkPlayer = (function () {
       const top = (run ? RUN : WALK) * Math.min(1, len);
       const tvx = (fx * iy + rx * ix) / (len || 1) * top, tvz = (fz * iy + rz * ix) / (len || 1) * top;
       const k = Math.min(1, dt * (air ? 2.2 : len > 0.08 ? 9 : 13));
-      P.vx += (tvx - P.vx) * k; P.vz += (tvz - P.vz) * k;
+      const drv = P.drive && !P.paused ? P.drive(dt, ix, iy) : null; // 掛鉤：野生探險版的滑板與自動走過去接手速度，原版沒設定就不動
+      if (drv) { P.vx = drv.vx; P.vz = drv.vz; } else { P.vx += (tvx - P.vx) * k; P.vz += (tvz - P.vz) * k; }
       const spd = Math.hypot(P.vx, P.vz);
       P.moving = spd > 0.5;
       const dx = P.vx * dt, dz = P.vz * dt;
-      if (freeAt(P.x + dx, P.z)) P.x += dx; else P.vx = 0;
-      if (freeAt(P.x, P.z + dz)) P.z += dz; else P.vz = 0;
+      P.hitX = !freeAt(P.x + dx, P.z); P.hitZ = !freeAt(P.x, P.z + dz); // 給滑板判斷撞牆
+      if (!P.hitX) P.x += dx; else P.vx = 0;
+      if (!P.hitZ) P.z += dz; else P.vz = 0;
       P.walked += Math.hypot(dx, dz);
       if (P.moving) {
         const want = Math.atan2(P.vx, -P.vz);        // 角色面向移動方向（模型正面是 +z，所以角度換算）
@@ -139,7 +141,7 @@ window.WalkPlayer = (function () {
       if (P.jy > 0.001 || P.vy > 0) { P.vy -= GRAV * dt; P.jy += P.vy * dt; if (P.jy <= 0) { P.jy = 0; P.vy = 0; } }
       const gy = world.heightAt(P.x, P.z);
       P.y += (gy - P.y) * Math.min(1, dt * (air ? 30 : 14));
-      const fvTarget = P.fpv ? 62 : 58 + (spd > WALK * 1.3 && !P.calm ? 9 : 0); // 衝刺時視野變寬，有速度感
+      const fvTarget = (P.fpv ? 62 : 58 + (spd > WALK * 1.3 && !P.calm ? 9 : 0)) + (P.fovAdd || 0); // 衝刺時視野變寬，有速度感
       camera.fov += (fvTarget - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix();
 
       avatar.position.set(P.x, P.y + P.jy, P.z);
@@ -159,8 +161,9 @@ window.WalkPlayer = (function () {
         camera.lookAt(P.x + fwd.x, P.y + P.jy + 1.75 + Math.sin(P.pitch), P.z + fwd.z);
       } else {
         // 鏡頭不穿牆：從角色往鏡頭方向一步步看，碰到建築就停在牆前面
-        let dist = P.dist;
-        for (let k = 1; k <= 10; k++) { const d = (P.dist * k) / 10; if (world.typeAt(P.x - fwd.x * d, P.z - fwd.z * d) === 2) { dist = Math.max(1.6, d - 1.2); break; } }
+        const D0 = P.dist + (P.distAdd || 0);
+        let dist = D0;
+        for (let k = 1; k <= 10; k++) { const d = (D0 * k) / 10; if (world.typeAt(P.x - fwd.x * d, P.z - fwd.z * d) === 2) { dist = Math.max(1.6, d - 1.2); break; } }
         dist += P.intro * 11; // 入園運鏡：鏡頭從高處、遠處降下來（intro 由 1 降到 0）
         const tx = P.x - fwd.x * dist, tz = P.z - fwd.z * dist;
         let ty = P.y + P.jy * 0.6 + 1.7 + Math.sin(P.pitch) * dist + P.intro * 16;

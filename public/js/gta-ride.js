@@ -1,0 +1,306 @@
+/* 野生探險版（/gtazoo）的「自由移動」：滑板、館區大字橫幅、探索雷達、雙擊地面自動走過去。
+   只有 gtazoo.html 載入，經典版 /walk 完全不受影響。
+   靠 walk-player.js 的三個掛鉤接手：P.drive(dt, ix, iy) 決定速度、P.hitX／P.hitZ 告訴我撞到牆、P.fovAdd／P.distAdd 加視野與鏡頭距離。
+   數字來自 2026-11-30 與 Gemini 帳號 A 的討論（紀錄 2026-11-30/lunzoo-gta/gemini-log.md），原本以真實公尺 4／8 m/s 算，
+   這個遊戲走路是 12.4、跑步 24，所以速度類的數字都換算過。 */
+(function () {
+  "use strict";
+  const T = THREE;
+  const wait = setInterval(() => { if (document.documentElement.dataset.walk === "ready" && window.__walk) { clearInterval(wait); try { start(window.__walk); } catch (e) { console.error("gta-ride", e); } } }, 200);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const wrap = (d) => { while (d > Math.PI) d -= 6.283185; while (d < -Math.PI) d += 6.283185; return d; };
+
+  function start(W) {
+    const P = W.player, world = W.world, map = W.map, camera = W.camera, canvas = W.renderer.domElement, scene = world.terrain.parent;
+    const stage = document.getElementById("stage");
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const say = (t) => { try { W.ui.say(t); } catch (e) { /* 提示失敗不影響遊戲 */ } };
+
+    // ================= 滑板 =================
+    const SK = { flat: 36, down: 56, upMin: 16, rev: -9, push: 28, brake: 56, fric: 6.8, slopeK: 90 };
+    const board = { on: false, speed: 0, steer: 0, cool: 0 };
+
+    function boardDrive(dt, ix, iy, len) {
+      // 手機搖桿：往前方 75 度內推，油門至少 0.7，國小生轉彎時手指稍微往下滑也不會突然減速
+      let thr = iy;
+      if (len > 0.3 && iy / len > 0.26) thr = Math.max(iy, 0.7);
+      if (thr < 0.12 && thr > -0.4) thr = 0; // 死區
+      const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
+      const slope = clamp((world.heightAt(P.x + fx * 1.5, P.z + fz * 1.5) - world.heightAt(P.x - fx * 1.5, P.z - fz * 1.5)) / 3, -0.25, 0.25);
+      let vmax = SK.flat;
+      if (slope < -0.02) vmax = lerp(SK.flat, SK.down, Math.min(1, -slope / 0.15));
+      else if (slope > 0.02) vmax = lerp(SK.flat, SK.upMin, Math.min(1, slope / 0.15)); // 上坡不會慢到比走路還慢，爬得上企鵝館
+      let acc = 0;
+      if (thr > 0) acc = SK.push * thr;
+      else if (thr < 0) acc = board.speed > 1.5 ? SK.brake * thr : 15 * thr;
+      board.speed += (acc - slope * SK.slopeK) * dt;
+      if (thr === 0 && slope >= -0.03) { // 放開就自然滑行變慢（大下坡除外）
+        const drop = SK.fric * dt;
+        board.speed = Math.abs(board.speed) > drop ? board.speed - Math.sign(board.speed) * drop : 0;
+      }
+      board.speed = board.speed > vmax ? Math.max(vmax, board.speed - 40 * dt) : Math.max(SK.rev, board.speed);
+      // 轉向：低速靈活，高速轉彎半徑變大；幾乎沒動時轉得慢一點，不會原地打轉
+      const ratio = clamp(Math.abs(board.speed) / SK.down, 0, 1);
+      const steer = Math.sign(ix) * Math.pow(Math.abs(ix), 1.3);
+      board.steer = lerp(board.steer, steer, Math.min(1, dt * 10));
+      const rate = lerp(2.8, 1.05, ratio) * (Math.abs(board.speed) < 2 ? 0.45 : 1);
+      P.heading += steer * rate * dt * (board.speed >= -0.1 ? 1 : -1);
+      // 撞牆：兩個方向都擋住就停，只擦到一邊就沿牆滑（原本的碰撞已經會沿牆滑），速度稍微耗掉
+      if (P.hitX && P.hitZ) board.speed = 0; else if (P.hitX || P.hitZ) board.speed *= 0.93;
+      return { vx: Math.sin(P.heading) * board.speed, vz: -Math.cos(P.heading) * board.speed };
+    }
+
+    // 滑板與腳底的外觀（掛在探險家身上，轉身時跟著轉）
+    const deck = new T.Group();
+    { const M = (c, em) => new T.MeshLambertMaterial({ color: c, emissive: em || 0x000000, flatShading: true });
+      const d = new T.Mesh(new T.BoxGeometry(0.4, 0.07, 1.4), M("#ff4f9a", "#6a1840")); deck.add(d);
+      const tip = (z) => { const t = new T.Mesh(new T.BoxGeometry(0.4, 0.07, 0.26), M("#ff4f9a", "#6a1840")); t.position.set(0, 0.05, z); t.rotation.x = z > 0 ? -0.35 : 0.35; deck.add(t); };
+      tip(0.74); tip(-0.74);
+      const wm = new T.MeshBasicMaterial({ color: "#38e8ff" });
+      [[-0.2, 0.45], [0.2, 0.45], [-0.2, -0.45], [0.2, -0.45]].forEach(([x, z]) => { const w = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 0.07, 10), wm); w.rotation.z = Math.PI / 2; w.position.set(x * 1.1, -0.07, z); deck.add(w); });
+      deck.position.y = 0.16; deck.visible = false; P.avatar.add(deck); }
+
+    function setBoard(on) {
+      if (P.paused || board.cool > 0 || on === board.on) return;
+      board.on = on; board.cool = 0.5; board.steer = 0;
+      deck.visible = on;
+      const b = document.getElementById("w-board"); if (b) b.classList.toggle("on", on);
+      if (on) { board.speed = 15; if (P.jy <= 0.001) { P.vy = 5; P.jy = 0.002; } say("滑板上路！往前推搖桿或按 W 加速，下坡會越滑越快"); }
+      else { board.speed = 0; }
+    }
+
+    // ================= 自動走過去（預先建好的步道節點圖 + A*）=================
+    const SNAP = 5.5, STEP = 9;
+    const nodes = [], adj = [], cellMap = new Map();
+    function nodeAt(x, z) {
+      const cx = Math.round(x / SNAP), cz = Math.round(z / SNAP);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const l = cellMap.get((cx + i) + "," + (cz + j)); if (!l) continue;
+        for (const id of l) if (Math.hypot(nodes[id][0] - x, nodes[id][1] - z) < SNAP) return id;
+      }
+      const id = nodes.length; nodes.push([x, z, world.heightAt(x, z)]); adj.push([]);
+      const k = cx + "," + cz; (cellMap.get(k) || cellMap.set(k, []).get(k)).push(id);
+      return id;
+    }
+    const link = (a, b) => { if (a === b || adj[a].includes(b)) return; adj[a].push(b); adj[b].push(a); };
+    map.paths.forEach((pa) => {
+      const q = pa.p; if (!q || q.length < 2) return;
+      let prev = nodeAt(q[0][0], q[0][1]);
+      for (let i = 1; i < q.length; i++) {
+        const [x0, z0] = q[i - 1], [x1, z1] = q[i], L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / STEP));
+        for (let j = 1; j <= n; j++) { const id = nodeAt(lerp(x0, x1, j / n), lerp(z0, z1, j / n)); link(prev, id); prev = id; }
+      }
+    });
+    function nearest(x, z) {
+      let best = -1, bd = 1e12;
+      for (let i = 0; i < nodes.length; i++) { const d = (nodes[i][0] - x) ** 2 + (nodes[i][1] - z) ** 2; if (d < bd) { bd = d; best = i; } }
+      return { id: best, d: Math.sqrt(bd) };
+    }
+    function astar(s, g) {
+      const N = nodes.length, gs = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+      const heap = []; // [f, id] 最小堆
+      const push = (f, id) => { heap.push([f, id]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let l = 2 * i + 1, r = l + 1, m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+      const h = (id) => Math.hypot(nodes[id][0] - nodes[g][0], nodes[id][1] - nodes[g][1]);
+      gs[s] = 0; push(h(s), s);
+      while (heap.length) {
+        const [, u] = pop(); if (done[u]) continue; done[u] = 1;
+        if (u === g) { const out = []; for (let c = g; c !== -1; c = came[c]) out.push(c); return out.reverse(); }
+        for (const v of adj[u]) {
+          if (done[v]) continue;
+          const d = Math.hypot(nodes[u][0] - nodes[v][0], nodes[u][1] - nodes[v][1]), up = Math.max(0, nodes[v][2] - nodes[u][2]);
+          const ng = gs[u] + d + up * 1.1; // 上坡多算一點，會繞比較平的路
+          if (ng < gs[v]) { gs[v] = ng; came[v] = u; push(ng + h(v), v); }
+        }
+      }
+      return null;
+    }
+
+    // 地面的發光路線帶：預先配好一條固定大小的帶狀網格，只改頂點，不重建（一個 draw call）
+    const MAXP = 800;
+    const rGeo = new T.BufferGeometry(), rPos = new Float32Array(MAXP * 6), rUv = new Float32Array(MAXP * 4), rIdx = new Uint16Array((MAXP - 1) * 6);
+    for (let i = 0; i < MAXP - 1; i++) { const a = i * 2; rIdx.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], i * 6); }
+    rGeo.setAttribute("position", new T.BufferAttribute(rPos, 3)); rGeo.setAttribute("uv", new T.BufferAttribute(rUv, 2)); rGeo.setIndex(new T.BufferAttribute(rIdx, 1));
+    rGeo.setDrawRange(0, 0);
+    const arrow = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+      const gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, "rgba(255,200,60,0)"); gr.addColorStop(0.5, "rgba(255,236,150,1)"); gr.addColorStop(1, "rgba(255,200,60,0)");
+      g.fillStyle = "rgba(80,230,255,.28)"; g.fillRect(0, 0, 64, 64); g.strokeStyle = gr; g.lineWidth = 7; g.lineCap = "round"; g.lineJoin = "round";
+      g.beginPath(); g.moveTo(14, 46); g.lineTo(32, 20); g.lineTo(50, 46); g.stroke();
+      const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.colorSpace = T.SRGBColorSpace; return tx; })();
+    const ribbon = new T.Mesh(rGeo, new T.MeshBasicMaterial({ map: arrow, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+    ribbon.frustumCulled = false; ribbon.visible = false; ribbon.renderOrder = 5; scene.add(ribbon);
+    const ring = new T.Mesh(new T.RingGeometry(1.5, 2.1, 36), new T.MeshBasicMaterial({ color: "#ffe28a", transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+    ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 6; scene.add(ring);
+
+    const auto = { path: null, i: 0, v: 0, chkT: 0, chkX: 0, chkZ: 0 };
+    function drawRibbon() { // 從玩家腳下到終點，每 3 公尺一點
+      const pts = [[P.x, P.z]]; for (let k = auto.i; k < auto.path.length; k++) pts.push([auto.path[k].x, auto.path[k].z]);
+      const s = []; let acc = 0;
+      for (let k = 1; k < pts.length && s.length < MAXP - 2; k++) {
+        const [x0, z0] = pts[k - 1], [x1, z1] = pts[k], L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 3));
+        if (k === 1) s.push([x0, z0, 0]);
+        for (let j = 1; j <= n && s.length < MAXP; j++) { acc += L / n; s.push([lerp(x0, x1, j / n), lerp(z0, z1, j / n), acc]); }
+      }
+      if (s.length < 2) { rGeo.setDrawRange(0, 0); return; }
+      for (let k = 0; k < s.length; k++) {
+        const a = s[Math.max(0, k - 1)], b = s[Math.min(s.length - 1, k + 1)];
+        let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+        const nx = -tz * 0.55, nz = tx * 0.55, y = world.heightAt(s[k][0], s[k][1]) + 0.3; // 浮高一點，不跟地面搶畫面
+        rPos.set([s[k][0] + nx, y, s[k][1] + nz, s[k][0] - nx, y, s[k][1] - nz], k * 6);
+        rUv.set([0, s[k][2] / 3, 1, s[k][2] / 3], k * 4);
+      }
+      rGeo.attributes.position.needsUpdate = true; rGeo.attributes.uv.needsUpdate = true; rGeo.setDrawRange(0, (s.length - 1) * 6);
+    }
+    function cancelAuto() { auto.path = null; ribbon.visible = false; ring.visible = false; }
+    function goTo(tx, tz) {
+      if (P.paused) return;
+      const direct = Math.hypot(tx - P.x, tz - P.z) < 18;
+      let path = null;
+      if (!direct && nodes.length) {
+        const s = nearest(P.x, P.z), g = nearest(tx, tz);
+        const route = s.d < 70 && g.d < 70 ? astar(s.id, g.id) : null;
+        if (route) {
+          path = route.map((id) => ({ x: nodes[id][0], z: nodes[id][1] }));
+          if (path.length > 1 && Math.hypot(P.x - path[1].x, P.z - path[1].z) < Math.hypot(path[0].x - path[1].x, path[0].z - path[1].z)) path.shift(); // 玩家已經比起點更靠近下一點，不用先走回頭路
+          if (g.d > 6 && g.d < 28 && !world.blocked(tx, tz)) path.push({ x: tx, z: tz }); // 點的是步道旁邊的空地，最後走過去
+          else if (g.d >= 28) say("那裡不是步道，先帶你走到最近的步道");
+        } else say("找不到走過去的步道，改用直線走過去");
+      }
+      if (!path) path = [{ x: tx, z: tz }];
+      auto.path = path; auto.i = 0; auto.v = Math.hypot(P.vx, P.vz); auto.chkT = 0; auto.chkX = P.x; auto.chkZ = P.z;
+      const e = path[path.length - 1]; ring.position.set(e.x, world.heightAt(e.x, e.z) + 0.4, e.z); ring.visible = true;
+      drawRibbon(); ribbon.visible = true;
+      say("自動走過去，推搖桿或按方向鍵就會停下來");
+    }
+    function autoDrive(dt) {
+      let wp = auto.path[auto.i], dx = wp.x - P.x, dz = wp.z - P.z, d = Math.hypot(dx, dz);
+      const last = auto.i === auto.path.length - 1;
+      if (d < (last ? 1.8 : 4.5)) {
+        if (last) { // 到了：停下、轉向附近的動物、光圈消散
+          const e = W.actors.nearest(P.x, P.z, 15);
+          if (e) P.heading = Math.atan2(e.x - P.x, -(e.z - P.z));
+          board.speed = 0; cancelAuto(); try { Fx.ding && Fx.ding(); } catch (_) { /* 沒音效就算了 */ } return { vx: 0, vz: 0 };
+        }
+        auto.i++; wp = auto.path[auto.i]; dx = wp.x - P.x; dz = wp.z - P.z; d = Math.hypot(dx, dz); drawRibbon();
+      }
+      const lastLeg = auto.i === auto.path.length - 1;
+      const top = (board.on ? 34 : 22) * (lastLeg ? Math.min(1, d / 14 + 0.3) : 1);
+      auto.v = lerp(auto.v, top, Math.min(1, dt * 3));
+      P.heading += wrap(Math.atan2(dx, -dz) - P.heading) * Math.min(1, dt * 2.6); // 鏡頭慢慢轉到前進的方向
+      if (board.on) board.speed = auto.v;
+      auto.chkT += dt; // 卡住保護：1.5 秒幾乎沒移動就放棄，不要原地繞圈
+      if (auto.chkT > 1.5) { if (Math.hypot(P.x - auto.chkX, P.z - auto.chkZ) < 4) { cancelAuto(); say("路被擋住了，自己走走看"); return { vx: 0, vz: 0 }; } auto.chkT = 0; auto.chkX = P.x; auto.chkZ = P.z; }
+      return { vx: dx / (d || 1) * auto.v, vz: dz / (d || 1) * auto.v };
+    }
+
+    P.drive = function (dt, ix, iy) {
+      const len = Math.hypot(ix, iy);
+      if (auto.path) { if (len > 0.3 || P.jy > 0.05) cancelAuto(); else return autoDrive(dt); }
+      return board.on ? boardDrive(dt, ix, iy, len) : null;
+    };
+
+    // 雙擊（手機雙點）地面
+    const rc = new T.Raycaster(), v2 = new T.Vector2();
+    let tap = null, lastTap = null;
+    canvas.addEventListener("pointerdown", (e) => { tap = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+    canvas.addEventListener("pointerup", (e) => {
+      if (!tap || tap.id !== e.pointerId) return;
+      const now = performance.now(), moved = Math.hypot(e.clientX - tap.x, e.clientY - tap.y), quick = now - tap.t < 350; tap = null;
+      if (moved > 10 || !quick) { lastTap = null; return; }
+      if (lastTap && now - lastTap.t < 420 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+        lastTap = null;
+        const r = canvas.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        rc.setFromCamera(v2, camera);
+        const hit = rc.intersectObject(world.terrain, false)[0];
+        if (hit && hit.distance < 400) goTo(hit.point.x, hit.point.z);
+      } else lastTap = { x: e.clientX, y: e.clientY, t: now };
+    });
+
+    // ================= 館區橫幅與探索雷達 =================
+    const ZINFO = {}; Zones.ZONES.forEach((z) => { ZINFO[z.key] = z; });
+    const byZone = {}; W.entries.forEach((e) => { (byZone[e.zone] || (byZone[e.zone] = [])).push(e); });
+    const seen = (id) => !!Progress.get().seen[id];
+    const zoneKey = (idx) => (idx ? map.zoneOrder[idx - 1] : null);
+
+    const radar = document.createElement("div"); radar.id = "gz-radar";
+    radar.innerHTML = '<button type="button" class="gz-r-h" aria-expanded="true"><span id="gz-r-zone">📍 園區步道</span><i>雷達</i></button><ul id="gz-r-list">' + "<li><i class='gz-ar'>↑</i><b></b><em></em></li>".repeat(3) + "</ul>";
+    stage.appendChild(radar);
+    radar.querySelector(".gz-r-h").onclick = (e) => { const c = radar.classList.toggle("min"); e.currentTarget.setAttribute("aria-expanded", String(!c)); };
+    const rZone = document.getElementById("gz-r-zone"), rows = [...radar.querySelectorAll("li")];
+    const rowData = [null, null, null];
+
+    const bn = document.createElement("div"); bn.className = "gz-zone"; bn.hidden = true; stage.appendChild(bn);
+    let bnT = 0;
+    function banner(key) {
+      const z = ZINFO[key], list = byZone[key] || [], n = list.filter((e) => seen(e.a.id)).length;
+      bn.style.setProperty("--zc", z.color || "#ffd45e");
+      bn.innerHTML = "<b>" + z.ico + " " + z.name + "</b><span>已發現動物 " + n + " / " + list.length + "</span>";
+      bn.hidden = false; bn.classList.remove("show"); void bn.offsetWidth; bn.classList.add("show");
+      clearTimeout(bnT); bnT = setTimeout(() => { bn.hidden = true; }, 3100);
+    }
+
+    let curKey = null, candKey = null, candT = 0;
+    const shownAt = {};
+    setInterval(() => { // 4 Hz：館區判定、橫幅、雷達的最近三隻
+      if (document.hidden) return;
+      const key = zoneKey(world.zoneIdxAt(P.x, P.z)), dt = 0.25;
+      if (key !== candKey) { candKey = key; candT = 0; } else candT += dt;
+      if (candT >= 1.2 && candKey !== curKey) { // 在新館區站穩 1.2 秒才算進入，擦邊走過或在邊界來回走都不會閃
+        curKey = candKey;
+        if (curKey && !(shownAt[curKey] > Date.now() - 180000) && !P.paused) { shownAt[curKey] = Date.now(); banner(curKey); }
+      }
+      if (curKey) { const z = ZINFO[curKey], list = byZone[curKey] || []; rZone.textContent = "📍 " + z.name + " " + list.filter((e) => seen(e.a.id)).length + "/" + list.length; }
+      else rZone.textContent = "📍 園區步道";
+      // 最近三隻：沒看過的距離打七折，優先浮上來
+      const cand = [];
+      for (const e of W.entries) { const dx = e.x - P.x, dz = e.z - P.z, d2 = dx * dx + dz * dz; if (d2 < 22500) cand.push([d2 * (W.mastery.tier(e.a.id) === 0 ? 0.49 : 1), e, dx, dz, d2]); }
+      cand.sort((a, b) => a[0] - b[0]);
+      rows.forEach((li, i) => {
+        const c = cand[i]; rowData[i] = c || null;
+        if (!c) { li.style.visibility = "hidden"; return; }
+        const t = W.mastery.tier(c[1].a.id);
+        li.style.visibility = ""; li.className = t === 0 ? "n0" : t === 3 ? "n3" : "n1";
+        li.children[1].textContent = (t === 0 ? "✨ " : "") + (c[1].a.nameClean || c[1].a.name);
+        li.children[2].textContent = Math.round(Math.sqrt(c[4])) + "m";
+      });
+    }, 250);
+    setInterval(() => { // 10 Hz：箭頭跟著鏡頭轉
+      if (document.hidden || radar.classList.contains("min")) return;
+      rows.forEach((li, i) => { const c = rowData[i]; if (c) li.firstChild.style.transform = "rotate(" + (Math.atan2(c[2], -c[3]) - P.heading) + "rad)"; });
+    }, 100);
+
+    // ================= 每一格後處理：鏡頭、姿勢、速度線 =================
+    const speedFx = document.createElement("div"); speedFx.id = "gz-speed"; stage.appendChild(speedFx);
+    const orig = P.update;
+    P.update = function (dt) {
+      orig.call(P, dt);
+      dt = Math.min(dt, 0.05);
+      if (board.cool > 0) board.cool -= dt;
+      if (P.paused) board.speed = 0;
+      const sp = Math.hypot(P.vx, P.vz), k = Math.min(1, dt * 6), kc = calm ? 0.3 : 1;
+      P.fovAdd = lerp(P.fovAdd || 0, board.on ? (3 + clamp((sp - 24) / 32, 0, 1) * 14) * kc : 0, k);
+      P.distAdd = lerp(P.distAdd || 0, board.on ? 3.8 : 0, k);
+      speedFx.style.opacity = board.on && !calm ? (clamp((sp - 34) / 20, 0, 1) * 0.85).toFixed(2) : "0";
+      if (board.on) {
+        const av = P.avatar, L = av.userData.limbs;
+        av.position.y += 0.16 + 0.02; // 站在板子上
+        av.rotation.z = -board.steer * clamp(Math.abs(board.speed) / SK.down, 0, 1) * 0.3; // 轉彎往內側傾
+        if (P.jy < 0.03) { L.legL.rotation.x = 0.3; L.legR.rotation.x = -0.3; L.armL.rotation.x = -0.35; L.armR.rotation.x = 0.5; av.children[0].position.y = 1.05; }
+      } else P.avatar.rotation.z = 0;
+      if (ring.visible) { const s = 1 + Math.sin(performance.now() / 260) * 0.12; ring.scale.set(s, s, s); }
+      if (ribbon.visible) arrow.offset.y -= 1.8 * dt;
+    };
+
+    // ================= 按鈕與鍵盤 =================
+    const bb = document.getElementById("w-board");
+    if (bb) bb.onclick = () => setBoard(!board.on);
+    addEventListener("keydown", (e) => {
+      if (e.target.closest && e.target.closest("input,textarea,select")) return;
+      if (W.ui.open) return;
+      if (e.code === "KeyB") setBoard(!board.on);
+    });
+    setTimeout(() => say("新玩法：按 B 或「滑板」鈕上滑板；雙擊地面會自動走過去；左邊的雷達會指出附近的動物"), 14000);
+    W.ride = { board, auto, goTo, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
+  }
+})();
