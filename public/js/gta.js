@@ -56,6 +56,14 @@
       requestAnimationFrame(loop);
     })();
   }
+  // 太陽光圈：朝太陽的方向 380 公尺處放兩張加亮混合的貼圖（內層小亮金、外層大暖橘），轉向太陽時像有光芒，不用後處理
+  function sunGlow(W, scene) {
+    let sun = null; scene.traverse((o) => { if (o.isDirectionalLight) sun = o; });
+    if (!sun) return;
+    const tx = glowTex(), mk = (c, sc, op) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: tx, color: c, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, fog: false })); sp.scale.set(sc, sc, 1); scene.add(sp); return sp; };
+    const a = mk(0xfff2cc, 70, 0.95), b = mk(0xff6a2b, 340, 0.45), d = new T.Vector3();
+    (function loop() { d.copy(sun.position).sub(sun.target.position).normalize(); a.position.copy(W.camera.position).addScaledVector(d, 380); b.position.copy(a.position); requestAnimationFrame(loop); })();
+  }
   // 步道路燈：沿全部步道約每 55 公尺一座。桿子、燈頭、地上的光斑各用一次繪製（實例化），不用真的點光源
   function lamps(W, scene) {
     const pts = [], GAP = 55;
@@ -93,7 +101,7 @@
     // 黃昏補光：冷紫天光加暖綠地光（冷暖互補），陰影不死黑
     if (W.sky && W.sky.kind === "dusk") scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set(0xd5c8ea); o.groundColor.set(0x7f8f5c); o.intensity = 1.12; } });
     rimAndGlow(W, scene);
-    if (W.sky && W.sky.kind === "dusk") lamps(W, scene);
+    if (W.sky && W.sky.kind === "dusk") { lamps(W, scene); sunGlow(W, scene); }
     // 片頭字幕
     const ti = document.createElement("div"); ti.className = "gz-title"; ti.innerHTML = "<small>臺北市立動物園</small><b>野生探險</b>"; document.body.appendChild(ti);
     setTimeout(() => ti.classList.add("out"), 3200); setTimeout(() => ti.remove(), 4200);

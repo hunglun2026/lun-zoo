@@ -270,6 +270,20 @@
       rows.forEach((li, i) => { const c = rowData[i]; if (c) li.firstChild.style.transform = "rotate(" + (Math.atan2(c[2], -c[3]) - P.heading) + "rad)"; });
     }, 100);
 
+    // ================= 空照（2D 地圖視角）：鏡頭垂直往下看，畫面上方是面對的方向 =================
+    // 參考「木柵散步誌」的 3D／2D 切換。照樣能走、能點地面自動走過去；滾輪調高度；霧變淡才看得清楚
+    const top = { on: false, h: 210, fog: 0 };
+    const mark = new T.Group();
+    { const cone = new T.Mesh(new T.ConeGeometry(4.2, 13, 4), new T.MeshBasicMaterial({ color: "#ff3d3d", fog: false, depthTest: false })); cone.rotation.x = -Math.PI / 2; cone.renderOrder = 12; mark.add(cone); mark.visible = false; scene.add(mark); }
+    function setTop(on) {
+      if (on === top.on) return;
+      top.on = on; mark.visible = on; document.body.classList.toggle("gz-top", on);
+      const b = document.getElementById("w-top"); if (b) b.classList.toggle("on", on);
+      if (on) { top.fog = scene.fog.density; scene.fog.density = top.fog * 0.25; say("空照地圖視角：滾輪調高度，雙擊地面自動走過去，按 N 回到 3D"); }
+      else { scene.fog.density = top.fog || scene.fog.density; camera.up.set(0, 1, 0); }
+    }
+    canvas.addEventListener("wheel", (e) => { if (top.on) top.h = clamp(top.h + e.deltaY * 0.4, 90, 460); }, { passive: true });
+
     // ================= 每一格後處理：鏡頭、姿勢、速度線 =================
     const speedFx = document.createElement("div"); speedFx.id = "gz-speed"; stage.appendChild(speedFx);
     const orig = P.update;
@@ -288,9 +302,17 @@
         av.rotation.z = -board.steer * clamp(Math.abs(board.speed) / SK.down, 0, 1) * 0.3; // 轉彎往內側傾
         if (P.jy < 0.03) { L.legL.rotation.x = 0.3; L.legR.rotation.x = -0.3; L.armL.rotation.x = -0.35; L.armR.rotation.x = 0.5; av.children[0].position.y = 1.05; }
       } else P.avatar.rotation.z = 0;
+      if (top.on) {
+        camera.position.set(P.x, P.y + top.h, P.z); camera.up.set(Math.sin(P.heading), 0, -Math.cos(P.heading)); camera.lookAt(P.x, P.y, P.z);
+        mark.position.set(P.x, P.y + 6, P.z); mark.rotation.y = -P.heading;
+      }
       if (ring.visible) { const s = 1 + Math.sin(performance.now() / 260) * 0.12; ring.scale.set(s, s, s); }
       if (ribbon.visible) arrow.offset.y -= 1.8 * dt;
     };
+
+    // 搖桿推到底（超過九成）就是跑；手指放開就不跑。p-walk.js 的搖桿處理先更新 P.input，這裡後讀
+    const stick = document.getElementById("w-stick");
+    if (stick) { const upd = () => { P.input.run = Math.hypot(P.input.x, P.input.y) > 0.92; }; stick.addEventListener("pointermove", upd); ["pointerup", "pointercancel"].forEach((n) => stick.addEventListener(n, () => { P.input.run = false; })); }
 
     // ================= 按鈕與鍵盤 =================
     const bb = document.getElementById("w-board");
@@ -298,9 +320,8 @@
     addEventListener("keydown", (e) => {
       if (e.target.closest && e.target.closest("input,textarea,select")) return;
       if (W.ui.open) return;
-      if (e.code === "KeyB") setBoard(!board.on);
+      if (e.code === "KeyB") setBoard(!board.on); else if (e.code === "KeyN") setTop(!top.on);
     });
-    setTimeout(() => say("新玩法：按 B 或「滑板」鈕上滑板；雙擊地面會自動走過去；左邊的雷達會指出附近的動物"), 14000);
     // ================= 全園地圖：選擇步行目的地、放大縮小 =================
     // 參考「木柵散步誌」的地圖：右邊一排步行目的地，點了就自動走過去（在滑板上就自動溜過去）。
     // 地圖本身是 walk-ui.js 每次開啟時重畫的，所以用 MutationObserver 在它畫完後改裝，不動原檔
@@ -344,6 +365,6 @@
     }
     if (bigBody) new MutationObserver(upgradeMap).observe(bigBody, { childList: true });
 
-    W.ride = { board, auto, goTo, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
+    W.ride = { board, auto, top, setTop, goTo, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
   }
 })();

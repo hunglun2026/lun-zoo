@@ -8,10 +8,10 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" as="font" type="font/woff2" href="/fonts/zoo-sans-0-8bb86077.woff2" crossorigin>
-<link rel="stylesheet" href="/css/style.css?v=57">
-<link rel="stylesheet" href="/css/walk.css?v=57">
+<link rel="stylesheet" href="/css/style.css?v=58">
+<link rel="stylesheet" href="/css/walk.css?v=58">
 <link rel="canonical" href="https://zoo.hunglun.com/gtazoo">
-<link rel="stylesheet" href="/css/gta.css?v=57">
+<link rel="stylesheet" href="/css/gta.css?v=58">
 <script>if(!/[#&]w=/.test(location.hash))location.hash=(location.hash.length>1?location.hash+"&":"#")+"w=dusk"</script>
 </head>
 <body data-page="walk" class="gta">
@@ -24,54 +24,64 @@
       <div class="w-where"><b id="w-zone" class="zy">🚶 園區步道</b><small id="w-count"></small></div>
       <div class="w-tools">
         <a class="w-btn" href="/walk" title="積木風的原本版本">🧱 <span>經典版</span></a>
+        <button class="w-btn" id="w-dex" type="button" aria-label="動物圖鑑" title="動物圖鑑（G）">📖 <span>圖鑑</span></button>
         <button class="w-btn" id="w-map" type="button" aria-label="全園地圖" title="全園地圖（M）">🗺️ <span>地圖</span></button>
         <button class="w-btn" id="w-quest" type="button" title="今日探險任務">⭐ <span id="w-qtxt">任務</span></button>
         <button class="w-btn" id="w-cam" type="button" aria-label="生態相機" title="生態相機（C）">📷 <span>相機</span></button>
         <button class="w-btn" id="w-board" type="button" aria-label="滑板" title="上下滑板（B）">🛹 <span>滑板</span></button>
+        <button class="w-btn" id="w-top" type="button" aria-label="空照地圖視角" title="空照（N）">🧭 <span>空照</span></button>
         <button class="w-btn" id="w-view" type="button" aria-label="換視角" title="換視角（V）">👁 <span>視角</span></button>
+        <button class="w-btn" id="w-hide" type="button" aria-label="隱藏介面" title="隱藏介面（H）">🙈 <span>隱藏</span></button>
         <button class="w-btn" id="w-grade" type="button"></button>
+        <button class="w-btn" id="w-menu" type="button" aria-label="選單" aria-expanded="false">☰ <span>選單</span></button>
       </div>
     </div>
     <canvas id="w-mini" width="240" height="190" aria-label="小地圖，點一下開全園地圖"></canvas>
     <button class="w-act" id="w-act" type="button" hidden></button>
     <div class="w-stick" id="w-stick" aria-label="搖桿"><i></i></div>
     <button class="w-jump" id="w-jump" type="button" aria-label="跳躍">跳</button>
+    <button class="gz-fab" id="gz-fab-board" type="button" aria-label="滑板">🛹</button>
+    <button class="gz-fab" id="gz-fab-cam" type="button" aria-label="生態相機">📷</button>
     <button class="w-run" id="w-run" type="button" aria-label="跑步">跑</button>
     <p class="w-hint" id="w-hint" role="status" aria-live="polite"></p>
     <p class="w-credit">地圖 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者（ODbL）、地形 Copernicus DEM　<button type="button" id="w-srcbtn">完整來源聲明</button></p>
     <div class="w-load" id="w-load">木柵動物園・野生探險</div>
     <script>(function(){var n=["key-gate","key-panda"],i=Math.floor(Math.random()*n.length);document.getElementById("w-load").style.setProperty("--ld","url(/img/gta/"+n[i]+".webp?v=1)")})()</script>
+    <div id="gz-menu" role="menu" hidden></div>
+    <aside id="gz-dex" aria-label="動物圖鑑" hidden><div class="gz-dex-h"><b>📖 動物圖鑑</b><button type="button" id="gz-dex-x" aria-label="關閉圖鑑">✕</button></div><input id="gz-dex-q" type="search" placeholder="找動物，例如：企鵝" autocomplete="off"><p id="gz-dex-n"></p><ul id="gz-dex-l"></ul></aside>
+    <button class="w-btn" id="gz-showui" type="button" hidden>👁 顯示介面</button>
     <dialog id="w-card" aria-label="動物介紹"><div class="dlg-in" id="w-card-body"></div></dialog>
     <dialog id="w-bigmap" aria-label="全園地圖"><div class="dlg-in" id="w-bigmap-body"></div></dialog>
     <dialog id="w-src" aria-label="資料來源"><div class="dlg-in" id="w-srcbody"></div></dialog>
     <dialog id="w-qdlg" aria-label="今日任務與館區徽章"><div class="dlg-in" id="w-qbody"></div></dialog>
   </div>
 </main>
-<script src="/js/data.js?v=57"></script>
-<script src="/js/layout.js?v=57"></script>
-<script src="/js/fx.js?v=57"></script>
-<script src="/js/speak.js?v=57"></script>
-<script src="/js/zhuyin.js?v=57"></script>
-<script src="/js/progress.js?v=57"></script>
-<script src="/js/guide.js?v=57"></script>
-<script src="/js/zones.js?v=57"></script>
-<script src="/js/vendor/three.min.js?v=57"></script>
-<script src="/js/walk-world.js?v=57"></script>
-<script src="/js/walk-actors.js?v=57"></script>
-<script src="/js/walk-player.js?v=57"></script>
-<script src="/js/walk-crowd.js?v=57"></script>
-<script src="/js/walk-keeper.js?v=57"></script>
-<script src="/js/walk-ui.js?v=57"></script>
-<script src="/js/walk-mastery.js?v=57"></script>
-<script src="/js/walk-sky.js?v=57"></script>
-<script src="/js/walk-life.js?v=57"></script>
-<script src="/js/walk-hunt.js?v=57"></script>
-<script src="/js/walk-gate.js?v=57"></script>
-<script src="/js/walk-train.js?v=57"></script>
-<script src="/js/walk-quiz.js?v=57"></script>
-<script src="/js/p-walk.js?v=57"></script>
-<script src="/js/gta.js?v=57"></script>
-<script src="/js/gta-ride.js?v=57"></script>
-<script src="/js/gta-photo.js?v=57"></script>
+<script src="/js/data.js?v=58"></script>
+<script src="/js/layout.js?v=58"></script>
+<script src="/js/fx.js?v=58"></script>
+<script src="/js/speak.js?v=58"></script>
+<script src="/js/zhuyin.js?v=58"></script>
+<script src="/js/progress.js?v=58"></script>
+<script src="/js/guide.js?v=58"></script>
+<script src="/js/zones.js?v=58"></script>
+<script src="/js/vendor/three.min.js?v=58"></script>
+<script src="/js/walk-world.js?v=58"></script>
+<script src="/js/walk-actors.js?v=58"></script>
+<script src="/js/walk-player.js?v=58"></script>
+<script src="/js/walk-crowd.js?v=58"></script>
+<script src="/js/walk-keeper.js?v=58"></script>
+<script src="/js/walk-ui.js?v=58"></script>
+<script src="/js/walk-mastery.js?v=58"></script>
+<script src="/js/walk-sky.js?v=58"></script>
+<script src="/js/walk-life.js?v=58"></script>
+<script src="/js/walk-hunt.js?v=58"></script>
+<script src="/js/walk-gate.js?v=58"></script>
+<script src="/js/walk-train.js?v=58"></script>
+<script src="/js/walk-quiz.js?v=58"></script>
+<script src="/js/p-walk.js?v=58"></script>
+<script src="/js/gta.js?v=58"></script>
+<script src="/js/gta-ride.js?v=58"></script>
+<script src="/js/gta-photo.js?v=58"></script>
+<script src="/js/gta-ui.js?v=58"></script>
 </body>
 </html>
