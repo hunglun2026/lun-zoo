@@ -324,7 +324,7 @@
       const setZ = (z) => { zoom = clamp(z, 1, 3); c.style.width = zoom * 100 + "%"; lab.textContent = Math.round(zoom * 100) + "%"; };
       lab.onclick = () => setZ(1);
       tools.append(mk("縮小", () => setZ(zoom - 0.5)), lab, mk("放大", () => setZ(zoom + 0.5)));
-      view.parentNode.insertBefore(tools, view);
+      wrap.parentNode.insertBefore(tools, wrap); // 放在整個橫排容器上面，不然會變成地圖左邊的一欄
       // 點地圖：走過去（或傳送）
       const toXZ = (ev) => { const r = c.getBoundingClientRect(), e = W.world.extent; return [e.X0 + ((ev.clientX - r.left) / r.width) * (e.X1 - e.X0), e.Z0 + ((ev.clientY - r.top) / r.height) * (e.Z1 - e.Z0)]; };
       c.onclick = (ev) => { const [x, z] = toXZ(ev); dest(x, z); };
