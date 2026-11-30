@@ -91,6 +91,51 @@
     });
     [pole, head, pool].forEach((o) => { o.frustumCulled = false; scene.add(o); });
   }
+  // 場景雜物：沿全部步道擺長座位、垃圾桶、灌木、花叢，讓園區看起來有人在用、不再空空的。
+  // 全部是實例化繪製（長座位 2、垃圾桶 1、灌木 1、花 1），只放在草地上、不放在步道與水邊，不影響走路（沒有碰撞）
+  function props(W, scene) {
+    let seed = 20261201; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; // 固定亂數，每次進來擺的位置一樣
+    const world = W.world, grass = (x, z) => world.typeAt(x, z) === 1 && !world.blocked(x, z);
+    const bench = [], bin = [], bush = [], flower = [];
+    W.map.paths.forEach((pa) => {
+      const q = pa.p; if (!q || q.length < 2) return;
+      let aB = rnd() * 30, aT = rnd() * 40, aH = rnd() * 12, side = rnd() < 0.5 ? 1 : -1;
+      for (let i = 1; i < q.length; i++) {
+        const [x0, z0] = q[i - 1], [x1, z1] = q[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.5) continue;
+        const tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz, nz = tx;
+        const at = (a, off) => { const k = a / L; return [x0 + (x1 - x0) * k + nx * off * side, z0 + (z1 - z0) * k + nz * off * side, x0 + (x1 - x0) * k, z0 + (z1 - z0) * k]; };
+        for (; aB < L; aB += 70) { const [x, z, px, pz] = at(aB, 3.2); if (grass(x, z)) bench.push([x, z, Math.atan2(px - x, pz - z)]); side = -side; }
+        for (; aT < L; aT += 58) { const [x, z] = at(aT, 2.9); if (grass(x, z)) bin.push([x, z]); side = -side; }
+        for (; aH < L; aH += 14 + rnd() * 10) {
+          const off = 3.6 + rnd() * 2.4, [x, z] = at(aH, off); side = -side;
+          if (!grass(x, z)) continue;
+          bush.push([x, z, 0.9 + rnd() * 0.9, 0.7 + rnd() * 0.5, rnd()]);
+          if (rnd() < 0.35) for (let f = 0; f < 4; f++) flower.push([x + (rnd() - 0.5) * 2.4, z + (rnd() - 0.5) * 2.4, rnd()]);
+        }
+        aB -= L; aT -= L; aH -= L;
+      }
+    });
+    const T2 = THREE, m4 = new T2.Matrix4(), q4 = new T2.Quaternion(), e4 = new T2.Euler(), v3 = new T2.Vector3(), s3 = new T2.Vector3(), col = new T2.Color();
+    const make = (geo, color, list, place, tint) => {
+      if (!list.length) return null;
+      const mesh = new T2.InstancedMesh(geo, new T2.MeshLambertMaterial({ color: color, flatShading: true }), list.length);
+      list.forEach((it, i) => { place(it, i); mesh.setMatrixAt(i, m4); if (tint) { tint(it, col); mesh.setColorAt(i, col); } });
+      mesh.frustumCulled = false; mesh.castShadow = false; scene.add(mesh); return mesh;
+    };
+    const put = (x, y, z, ry, sx, sy, sz) => { e4.set(0, ry, 0); q4.setFromEuler(e4); m4.compose(v3.set(x, y, z), q4, s3.set(sx, sy, sz)); };
+    // 長座位：座面加靠背，面向步道
+    make(new T2.BoxGeometry(1.9, 0.14, 0.62), "#8a5a34", bench, (b) => put(b[0], world.heightAt(b[0], b[1]) + 0.5, b[1], b[2], 1, 1, 1));
+    make(new T2.BoxGeometry(1.9, 0.5, 0.08), "#6e4627", bench, (b) => { put(b[0] - Math.sin(b[2]) * 0.28, world.heightAt(b[0], b[1]) + 0.8, b[1] - Math.cos(b[2]) * 0.28, b[2], 1, 1, 1); });
+    make(new T2.BoxGeometry(0.9, 0.5, 0.3), "#3b3b46", bench, (b) => { put(b[0], world.heightAt(b[0], b[1]) + 0.25, b[1], b[2], 1, 1, 1); }); // 深色底座
+    // 垃圾桶
+    make(new T2.CylinderGeometry(0.3, 0.26, 0.85, 8), "#2f5d4a", bin, (b) => put(b[0], world.heightAt(b[0], b[1]) + 0.42, b[1], 0, 1, 1, 1));
+    // 灌木：大小與綠色深淺都不一樣
+    make(new T2.IcosahedronGeometry(1, 0), "#ffffff", bush, (b) => put(b[0], world.heightAt(b[0], b[1]) + 0.5 * b[3], b[1], b[4] * 6.28, b[2], b[3], b[2]), (b, c) => c.setHSL(0.27 + b[4] * 0.06, 0.45, 0.22 + b[4] * 0.12));
+    // 花：粉、黃、白、橘小圓球，散在灌木旁
+    const FL = ["#ff7aa8", "#ffd84a", "#ffffff", "#ff9a4a"];
+    make(new T2.IcosahedronGeometry(0.22, 0), "#ffffff", flower, (f) => put(f[0], world.heightAt(f[0], f[1]) + 0.3, f[1], 0, 1, 1, 1), (f, c) => c.set(FL[Math.floor(f[2] * 4) % 4]));
+    W.props = { bench: bench.length, bin: bin.length, bush: bush.length, flower: flower.length };
+  }
   async function start(W) {
     const r = W.renderer;
     r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
@@ -108,6 +153,7 @@
       (function follow() { g.position.x = W.camera.position.x; g.position.z = W.camera.position.z; requestAnimationFrame(follow); })();
     }
     rimAndGlow(W, scene);
+    props(W, scene);
     if (W.sky && W.sky.kind === "dusk") { lamps(W, scene); sunGlow(W, scene); }
     // 片頭字幕
     const ti = document.createElement("div"); ti.className = "gz-title"; ti.innerHTML = "<small>臺北市立動物園</small><b>野生探險</b>"; document.body.appendChild(ti);
