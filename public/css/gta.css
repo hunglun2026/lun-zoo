@@ -11,7 +11,7 @@ body.gta .w-load{font-style:italic;letter-spacing:.3em;font-size:2rem}
 .gz-title b{display:block;font-size:clamp(3rem,10vw,6.5rem);font-style:italic;font-weight:900;letter-spacing:.15em;background:linear-gradient(#ffd45e,#ff5aa0 60%,#7a5cff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px rgba(0,0,0,.6))}
 .gz-title.out{opacity:0}
 .gz-banner{position:fixed;left:0;right:0;bottom:22%;z-index:30;text-align:center;pointer-events:none;color:#ffd45e;text-shadow:0 3px 14px rgba(0,0,0,.85);animation:gzUp .5s ease-out;transition:opacity .7s}
-.gz-banner b{display:block;font-size:clamp(2rem,6vw,3.6rem);font-style:italic;font-weight:900;letter-spacing:.12em}
+.gz-banner b{display:block;box-sizing:border-box;padding:0 12px;font-size:clamp(1.5rem,6.5vw,3.6rem);font-style:italic;font-weight:900;letter-spacing:.06em;overflow-wrap:anywhere} /* 窄螢幕字級縮小並可換行，不再被切掉 */
 .gz-banner span{display:block;color:#fff;font-size:1.1rem;letter-spacing:.2em}
 .gz-banner.out{opacity:0}
 @keyframes gzIn{from{opacity:0;transform:scale(1.12)}}

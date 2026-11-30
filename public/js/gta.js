@@ -103,7 +103,7 @@
     { // 外圍地面：地圖範圍外鋪一片低處的草地色，空照或站在邊緣時外面不會是空白；跟著鏡頭走，受霧影響
       const e = W.world.extent; let lo = 1e9;
       for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) lo = Math.min(lo, W.world.heightAt(e.X0 + (e.X1 - e.X0) * i / 12, e.Z0 + (e.Z1 - e.Z0) * j / 12));
-      const g = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshLambertMaterial({ color: "#566b45" }));
+      const g = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshBasicMaterial({ color: "#5b7a45" }));
       g.rotation.x = -Math.PI / 2; g.position.y = lo - 2; g.renderOrder = -2; scene.add(g);
       (function follow() { g.position.x = W.camera.position.x; g.position.z = W.camera.position.z; requestAnimationFrame(follow); })();
     }
