@@ -13,7 +13,7 @@
 <link rel="canonical" href="https://zoo.hunglun.com/zoo3d/">
 <link rel="stylesheet" href="/css/gta.css?v=67">
 <link rel="stylesheet" href="/zoo3d/zoo3d.css?v=1">
-<script>if(!/[#&]w=/.test(location.hash))location.hash=(location.hash.length>1?location.hash+"&":"#")+"w=sun"</script>
+<script>(function(){var h=location.hash,add=[];if(!/[#&]w=/.test(h))add.push("w=sun");if(!/[#&]q=/.test(h)&&!matchMedia("(any-pointer: coarse)").matches)add.push("q=high");if(add.length)location.hash=(h.length>1?h+"&":"#")+add.join("&")})()</script>
 </head>
 <body data-page="walk" class="gta z3">
 <main>
@@ -83,8 +83,9 @@
 <script src="/js/p-walk.js?v=67"></script>
 <script src="/js/gta.js?v=67"></script>
 <script src="/js/gta-post.js?v=68"></script>
-<script src="/zoo3d/zoo-sky.js?v=1"></script>
+<script src="/zoo3d/zoo-sky.js?v=2"></script>
 <script src="/js/gta-ride.js?v=67"></script>
+<script src="/js/gta-glide.js?v=70"></script>
 <script src="/js/gta-photo.js?v=67"></script>
 <script src="/js/gta-ui.js?v=67"></script>
 <script src="/js/gta-quest.js?v=67"></script>

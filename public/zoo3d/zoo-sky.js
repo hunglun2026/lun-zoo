@@ -34,11 +34,11 @@
 
   // 亮色系配色：依太陽高度（度）漸變。col = 霧與地平線、dome = 天頂、cloud = 雲、hemi = [天光, 地光, 強度]、sun = [顏色, 強度]、exp = 曝光
   const KEYS = [
-    { alt: -12, col: "#7e94d2", dome: "#6f86c8", cloud: "#a7b8e6", hemi: [0xb7c6ff, 0x7f98b8, 1.05], sun: [0xc4d6ff, 1.0], exp: 1.2 },  // 夜：月光藍紫，不全黑
-    { alt: -3, col: "#e3b7dc", dome: "#cfa6dc", cloud: "#f7d2ea", hemi: [0xf6d6ec, 0x9aa8b0, 1.1], sun: [0xffbfa8, 0.9], exp: 1.18 }, // 天剛亮／剛暗：粉紫
-    { alt: 5, col: "#ffdcb8", dome: "#ffe6cc", cloud: "#ffe9d2", hemi: [0xfff0dc, 0xa8bc82, 1.15], sun: [0xffc994, 1.9], exp: 1.2 },   // 日出日落：金橘
-    { alt: 18, col: "#d3ebf8", dome: "#e8f5ff", cloud: "#ffffff", hemi: [0xeaf4ff, 0xa2c97e, 1.22], sun: [0xfff1d9, 2.35], exp: 1.2 }, // 上午下午
-    { alt: 50, col: "#c3e6ff", dome: "#f3fbff", cloud: "#ffffff", hemi: [0xf2f8ff, 0xa8d284, 1.28], sun: [0xfffaf0, 2.5], exp: 1.16 }, // 中午
+    { alt: -12, col: "#8aa0dc", dome: "#7a92d2", cloud: "#b4c4ee", hemi: [0xc4d2ff, 0x8aa4c4, 1.35], sun: [0xcfdcff, 1.2], exp: 1.4 },  // 夜：月光藍紫，不全黑
+    { alt: -3, col: "#f0c4e6", dome: "#dcb2e6", cloud: "#fbdcf0", hemi: [0xfae0f2, 0xa6b4bc, 1.4], sun: [0xffc8b4, 1.1], exp: 1.4 }, // 天剛亮／剛暗：粉紫
+    { alt: 5, col: "#ffe6c8", dome: "#fff0da", cloud: "#fff2e0", hemi: [0xfff6e8, 0xb6cc90, 1.5], sun: [0xffd2a4, 2.3], exp: 1.45 },   // 日出日落：金橘
+    { alt: 18, col: "#d8f0fc", dome: "#ecf8ff", cloud: "#ffffff", hemi: [0xf2f9ff, 0xb2d98c, 1.62], sun: [0xfff6e4, 2.9], exp: 1.5 }, // 上午下午
+    { alt: 50, col: "#c8eaff", dome: "#f6fcff", cloud: "#ffffff", hemi: [0xf8fcff, 0xb8e294, 1.7], sun: [0xfffcf4, 3.1], exp: 1.45 }, // 中午
   ];
   const tmpA = new T.Color(), tmpB = new T.Color();
   const lerpHex = (out, a, b, k) => out.set(a).lerp(tmpB.set(b), k);
@@ -55,7 +55,12 @@
     let hemi = null, sun = null; scene.traverse((o) => { if (o.isHemisphereLight) hemi = o; if (o.isDirectionalLight) sun = o; });
     if (!sun || !hemi) return;
     const clock = document.getElementById("z3-clock");
-    let sunDir = new T.Vector3(0, 1, 0), lastPal = -1e9, lastClock = -1;
+    let sunDir = new T.Vector3(0, 1, 0), lastPal = -1e9, lastClock = -1, sunAlt = 0;
+    // 太陽光芒：朝太陽方向 380 公尺處放兩張加亮混合的光暈貼圖（內層亮白、外層暖金），白天抬頭或轉向太陽時像有陽光灑下來，不用額外後處理
+    const gc = document.createElement("canvas"); gc.width = gc.height = 128; { const g = gc.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,255,255,.4)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+    const gtex = new T.CanvasTexture(gc); gtex.colorSpace = T.SRGBColorSpace;
+    const glow = (c, sc) => { const m = new T.SpriteMaterial({ map: gtex, color: c, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false }); const sp = new T.Sprite(m); sp.scale.set(sc, sc, 1); sp.renderOrder = 3; scene.add(sp); return sp; };
+    const glowA = glow(0xfffbe8, 90), glowB = glow(0xffd98a, 420);
 
     function apply(tw) {
       const s = sunAt(tw.min, tw.date), p = palette(s.alt), A = p.a, B = p.b, k = p.k;
@@ -68,11 +73,12 @@
       r.toneMappingExposure = p.n(A.exp, B.exp);
       // 光的方向：白天跟著真實太陽（高度最低壓到 14 度，影子不要長到離譜）；太陽下山後換成固定的月光方向
       const up = s.alt > 0, alt = Math.max(14, s.alt) * RAD, az = up ? s.az : 2.2;
+      sunAlt = s.alt;
       sunDir.set(Math.cos(alt) * Math.sin(az), Math.sin(alt), -Math.cos(alt) * Math.cos(az)); // 東 +x、北 -z
       const f = (min) => { const h = Math.floor(min / 60) % 24, m = Math.floor(min % 60); return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m; };
       if (clock && Math.floor(tw.min) !== lastClock) { lastClock = Math.floor(tw.min); clock.textContent = "🕒 臺北 " + f(tw.min) + "　" + phaseName(s.alt, tw.min); }
       // 後處理調成亮色系：暗角、顆粒幾乎拿掉，柔光門檻拉高，只有真正亮的地方才發光
-      const P = W.post; if (P) { const u = P.grade.uniforms; u.uVig.value = 0.07; u.uGrain.value = 0.006; u.uCon.value = 0.97; u.uSat.value = 1.08; P.bloom.threshold = 0.95; P.bloom.strength = 0.3; }
+      const P = W.post; if (P) { const u = P.grade.uniforms; u.uVig.value = 0.07; u.uGrain.value = 0.006; u.uCon.value = 0.97; u.uSat.value = 1.16; P.bloom.threshold = 0.9; P.bloom.strength = 0.36; }
     }
 
     // 每秒重算一次配色（顏色變化很慢）；太陽方向每次畫面都套，因為 p-walk 每格都會把光源位置重設
@@ -82,6 +88,9 @@
         const now = performance.now();
         if (now - lastPal > 1000) { lastPal = now; apply(nowTaipei()); }
         sun.position.copy(sun.target.position).addScaledVector(sunDir, 150);
+        const vis = Math.max(0, Math.min(1, (sunAlt + 2) / 10)); // 太陽在地平線以上才有光芒
+        glowA.position.copy(camera.position).addScaledVector(sunDir, 380); glowB.position.copy(glowA.position);
+        glowA.material.opacity = 0.9 * vis; glowB.material.opacity = 0.32 * vis;
       }
       return prev(s, c);
     };
