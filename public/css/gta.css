@@ -39,3 +39,49 @@ body.gta #w-board.on{background:#ff4f9a;border-color:#fff}
 #gz-speed{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 5deg,rgba(255,255,255,.28) 5.3deg 6deg,rgba(255,255,255,0) 6.3deg 11deg);-webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 40%,#000 85%);mask-image:radial-gradient(circle at 50% 50%,transparent 40%,#000 85%)}
 @media (max-width:640px){#gz-radar{top:max(112px,calc(env(safe-area-inset-top) + 106px));width:min(190px,48vw);font-size:.76rem}}
 @media (prefers-reduced-motion:reduce){.gz-zone.show{animation:none}}
+
+/* 全園地圖：右邊步行目的地清單、放大縮小（gta-ride.js 改裝） */
+body.gta .gz-mapwrap{display:flex;gap:14px;align-items:flex-start}
+body.gta .gz-mapview{flex:1;min-width:0;max-height:64vh;overflow:auto;border-radius:14px;-webkit-overflow-scrolling:touch}
+body.gta .gz-mapside{width:200px;flex:none;max-height:64vh;overflow:auto}
+body.gta .gz-mapside h3{margin:0 0 8px;font-size:1.05rem}
+body.gta .gz-mapside .w-zonechips{flex-direction:column;flex-wrap:nowrap;margin:0 0 10px;gap:6px}
+body.gta .gz-mapside .w-zonechips .btn{width:100%;justify-content:space-between;text-align:left}
+body.gta .gz-tele.on{background:#ff4f9a;color:#fff}
+body.gta .gz-zoom{display:flex;gap:8px;margin:0 0 8px}
+@media (max-width:720px){body.gta .gz-mapwrap{flex-direction:column}body.gta .gz-mapside{width:100%;max-height:none}body.gta .gz-mapside .w-zonechips{flex-direction:row;flex-wrap:wrap}body.gta .gz-mapside .w-zonechips .btn{width:auto}}
+
+/* ===== 生態相機（gta-photo.js）===== */
+body.gta #w-cam.on{background:#38bdf8;border-color:#fff;color:#0b1b2b}
+#gz-vf{position:absolute;inset:0;z-index:7;pointer-events:none}
+#gz-vf[hidden]{display:none}
+#gz-vf i{position:absolute;width:44px;height:44px;border:0 solid rgba(255,255,255,.9)}
+#gz-vf .c1{left:12%;top:16%;border-left-width:3px;border-top-width:3px}#gz-vf .c2{right:12%;top:16%;border-right-width:3px;border-top-width:3px}
+#gz-vf .c3{left:12%;bottom:20%;border-left-width:3px;border-bottom-width:3px}#gz-vf .c4{right:12%;bottom:20%;border-right-width:3px;border-bottom-width:3px}
+#gz-vf .cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;opacity:.75}
+.gz-vf-tools{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;align-items:center;pointer-events:auto;background:rgba(14,12,24,.72);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 10px;color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.gz-vf-tools button{font:inherit;font-weight:800;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:999px;padding:8px 12px;min-height:40px;cursor:pointer}
+.gz-vf-tools span{min-width:3em;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+#gz-shutter{position:absolute;right:max(24px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.28);box-shadow:0 0 0 4px rgba(14,12,24,.5);pointer-events:auto;cursor:pointer}
+#gz-shutter:active{background:#fff}
+.gz-vf-tip{position:absolute;left:50%;top:max(66px,calc(env(safe-area-inset-top) + 60px));transform:translateX(-50%);margin:0;max-width:86vw;text-align:center;font-size:.85rem;color:#fff;background:rgba(14,12,24,.6);border-radius:999px;padding:5px 14px}
+#gz-flash{position:absolute;inset:0;z-index:20;background:#fff;opacity:0;pointer-events:none}
+#gz-flash.go{animation:gzFlash .16s ease-out}
+@keyframes gzFlash{0%{opacity:.85}100%{opacity:0}}
+#gz-yawn{position:absolute;z-index:8;transform:translate(-50%,-100%);font-size:1.8rem;pointer-events:none;animation:gzZz 1.8s ease-out}
+#gz-yawn[hidden]{display:none}
+@keyframes gzZz{0%{opacity:0}20%{opacity:1}100%{opacity:0;margin-top:-26px}}
+.gz-polaroid{position:absolute;left:50%;top:40%;z-index:25;transform:translate(-50%,-50%) rotate(-3deg);background:#fff;padding:10px 10px 8px;border-radius:6px;box-shadow:0 12px 36px rgba(0,0,0,.6);width:min(260px,70vw);animation:gzPol .35s ease-out;transition:opacity .7s,transform .7s;cursor:pointer}
+.gz-polaroid.out{opacity:0;transform:translate(-50%,-70%) rotate(-3deg)}
+.gz-polaroid img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:2px}
+.gz-polaroid .cap{padding-top:8px;text-align:center;color:#23332b}
+.gz-polaroid .cap b{display:block;font-size:1.1rem}
+.gz-polaroid .cap span{font-size:.9rem;font-weight:700}
+@keyframes gzPol{0%{opacity:0;transform:translate(-50%,-30%) rotate(-8deg) scale(.8)}100%{opacity:1}}
+.gz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.gz-grid figure{margin:0;background:#fff;padding:6px 6px 4px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.gz-grid img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:2px}
+.gz-grid figcaption{padding-top:4px;text-align:center;font-size:.82rem;font-weight:700}
+@media (max-width:640px){#gz-shutter{top:auto;bottom:max(80px,calc(env(safe-area-inset-bottom) + 70px));transform:none}.gz-vf-tools{gap:4px;padding:4px 6px}.gz-vf-tools button{padding:6px 8px;font-size:.8rem}}
+@media (prefers-reduced-motion:reduce){#gz-flash.go,.gz-polaroid,#gz-yawn{animation:none}}
+body.gz-cam #gz-radar{display:none}

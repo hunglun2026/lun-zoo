@@ -180,7 +180,7 @@
         if (last) { // 到了：停下、轉向附近的動物、光圈消散
           const e = W.actors.nearest(P.x, P.z, 15);
           if (e) P.heading = Math.atan2(e.x - P.x, -(e.z - P.z));
-          board.speed = 0; cancelAuto(); try { Fx.ding && Fx.ding(); } catch (_) { /* 沒音效就算了 */ } return { vx: 0, vz: 0 };
+          board.speed = 0; cancelAuto(); try { Fx.right && Fx.right(); } catch (_) { /* 沒音效就算了 */ } return { vx: 0, vz: 0 };
         }
         auto.i++; wp = auto.path[auto.i]; dx = wp.x - P.x; dz = wp.z - P.z; d = Math.hypot(dx, dz); drawRibbon();
       }
@@ -279,7 +279,7 @@
       if (board.cool > 0) board.cool -= dt;
       if (P.paused) board.speed = 0;
       const sp = Math.hypot(P.vx, P.vz), k = Math.min(1, dt * 6), kc = calm ? 0.3 : 1;
-      P.fovAdd = lerp(P.fovAdd || 0, board.on ? (3 + clamp((sp - 24) / 32, 0, 1) * 14) * kc : 0, k);
+      P.fovAdd = lerp(P.fovAdd || 0, (board.on ? (3 + clamp((sp - 24) / 32, 0, 1) * 14) * kc : 0) + (P.zoomFov || 0), k); // 相機拉近時 zoomFov 是負的，視野變窄
       P.distAdd = lerp(P.distAdd || 0, board.on ? 3.8 : 0, k);
       speedFx.style.opacity = board.on && !calm ? (clamp((sp - 34) / 20, 0, 1) * 0.85).toFixed(2) : "0";
       if (board.on) {
@@ -301,6 +301,49 @@
       if (e.code === "KeyB") setBoard(!board.on);
     });
     setTimeout(() => say("新玩法：按 B 或「滑板」鈕上滑板；雙擊地面會自動走過去；左邊的雷達會指出附近的動物"), 14000);
+    // ================= 全園地圖：選擇步行目的地、放大縮小 =================
+    // 參考「木柵散步誌」的地圖：右邊一排步行目的地，點了就自動走過去（在滑板上就自動溜過去）。
+    // 地圖本身是 walk-ui.js 每次開啟時重畫的，所以用 MutationObserver 在它畫完後改裝，不動原檔
+    const bigBody = document.getElementById("w-bigmap-body"), bigDlg = document.getElementById("w-bigmap");
+    let tele = false; // 預設步行；按「直接傳送」才瞬間移動
+    function dest(x, z, say2) {
+      bigDlg.close();
+      setTimeout(() => { if (tele) { cancelAuto(); P.teleport(x, z); } else { goTo(x, z); if (say2) say(say2); } }, 80); // close 事件是下一刻才處理，等玩家解除暫停
+    }
+    function upgradeMap() {
+      const c = document.getElementById("wm-c"), chips = document.getElementById("wm-z");
+      if (!c || !chips || bigBody.querySelector(".gz-mapwrap")) return; // 已改裝過；地圖每次開啟會整個重畫，重畫後這個外框就不見了
+      const wrap = document.createElement("div"); wrap.className = "gz-mapwrap";
+      const view = document.createElement("div"); view.className = "gz-mapview";
+      const side = document.createElement("div"); side.className = "gz-mapside";
+      c.parentNode.insertBefore(wrap, c); view.appendChild(c); wrap.append(view, side);
+      // 放大縮小：改畫布的顯示寬度，外框可捲動；點擊座標用實際顯示大小換算，所以放大後仍然點得準
+      let zoom = 1; const tools = document.createElement("div"); tools.className = "gz-zoom";
+      const lab = document.createElement("button"); lab.type = "button"; lab.className = "btn"; lab.textContent = "100%";
+      const mk = (t, f) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = t; b.onclick = f; return b; };
+      const setZ = (z) => { zoom = clamp(z, 1, 3); c.style.width = zoom * 100 + "%"; lab.textContent = Math.round(zoom * 100) + "%"; };
+      lab.onclick = () => setZ(1);
+      tools.append(mk("縮小", () => setZ(zoom - 0.5)), lab, mk("放大", () => setZ(zoom + 0.5)));
+      view.parentNode.insertBefore(tools, view);
+      // 點地圖：走過去（或傳送）
+      const toXZ = (ev) => { const r = c.getBoundingClientRect(), e = W.world.extent; return [e.X0 + ((ev.clientX - r.left) / r.width) * (e.X1 - e.X0), e.Z0 + ((ev.clientY - r.top) / r.height) * (e.Z1 - e.Z0)]; };
+      c.onclick = (ev) => { const [x, z] = toXZ(ev); dest(x, z); };
+      // 右邊：步行目的地清單（館區沿用原本的按鈕，換成走過去，再加入口廣場）
+      side.innerHTML = "<h3>選擇步行目的地</h3>";
+      const gp = W.gate && W.gate.pos;
+      if (gp) { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "🎫 入口廣場"; b.onclick = () => dest(gp[0] - 24, gp[1]); chips.prepend(b); }
+      [...chips.querySelectorAll("button")].forEach((b) => {
+        const key = map.zoneOrder.find((k) => ZINFO[k] && b.textContent.includes(ZINFO[k].name)); if (!key) return; // 用名字對館區，不靠順序
+        const zm = map.zones[key], sl = zm.slots[0];
+        b.onclick = () => dest(sl ? sl[0] : zm.c[0], sl ? sl[1] : zm.c[1], "走去" + (ZINFO[key] ? ZINFO[key].name : "") + "，推搖桿就會停下來");
+      });
+      side.appendChild(chips);
+      const tb = document.createElement("button"); tb.type = "button"; tb.className = "btn gz-tele"; tb.textContent = "⚡ 直接傳送：關";
+      tb.onclick = () => { tele = !tele; tb.textContent = "⚡ 直接傳送：" + (tele ? "開" : "關"); tb.classList.toggle("on", tele); };
+      side.appendChild(tb);
+    }
+    if (bigBody) new MutationObserver(upgradeMap).observe(bigBody, { childList: true });
+
     W.ride = { board, auto, goTo, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
   }
 })();
