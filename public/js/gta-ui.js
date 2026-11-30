@@ -100,7 +100,7 @@
       if (document.hidden) return;
       if (ride.board.on) done("board");
       if (photo.cam.on || photo.st.album.length) done("cam");
-      if (ride.auto.path || ride.top.on) done("nav");
+      if ((ride.auto.path && !ride.auto.manual) || ride.top.on) done("nav");
       if (photo.st.album.length > photos0 && !photoAt) photoAt = secs();
       if (P.walked >= 100) tip("board", "園區好大！點「滑板」（或按 B）溜出去吧！", [$("gz-fab-board"), $("w-board")]);
       else if (W.actors.nearest(P.x, P.z, 18)) tip("cam", "發現動物了！點「相機」（或按 C）拍一張三星照！", [$("gz-fab-cam"), $("w-cam")]);

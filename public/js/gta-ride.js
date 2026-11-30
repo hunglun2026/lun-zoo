@@ -152,7 +152,7 @@
       }
       rGeo.attributes.position.needsUpdate = true; rGeo.attributes.uv.needsUpdate = true; rGeo.setDrawRange(0, (s.length - 1) * 6);
     }
-    function cancelAuto() { auto.path = null; ribbon.visible = false; ring.visible = false; }
+    function cancelAuto() { auto.path = null; auto.manual = false; ribbon.visible = false; ring.visible = false; }
     // 規劃路線：只算不走。回傳 { path, note, len }；地圖預覽路線與「出發」共用
     function planRoute(tx, tz) {
       const direct = Math.hypot(tx - P.x, tz - P.z) < 18;
@@ -172,10 +172,12 @@
       return { path, note, len };
     }
     function startPath(path) {
-      auto.path = path; auto.i = 0; auto.v = Math.hypot(P.vx, P.vz); auto.chkT = 0; auto.chkX = P.x; auto.chkZ = P.z;
+      auto.manual = false; auto.path = path; auto.i = 0; auto.v = Math.hypot(P.vx, P.vz); auto.chkT = 0; auto.chkX = P.x; auto.chkZ = P.z;
       const e = path[path.length - 1]; ring.position.set(e.x, world.heightAt(e.x, e.z) + 0.4, e.z); ring.visible = true;
       drawRibbon(); ribbon.visible = true;
     }
+    // 導引：畫出路線讓玩家自己滑或跑過去（突發任務用），經過的路點自動往後推
+    function startGuide(path) { startPath(path); auto.manual = true; }
     function goTo(tx, tz) {
       if (P.paused) return;
       const r = planRoute(tx, tz);
@@ -206,7 +208,7 @@
 
     P.drive = function (dt, ix, iy) {
       const len = Math.hypot(ix, iy);
-      if (auto.path) { if (len > 0.3 || P.jy > 0.05) cancelAuto(); else return autoDrive(dt); }
+      if (auto.path && !auto.manual) { if (len > 0.3 || P.jy > 0.05) cancelAuto(); else return autoDrive(dt); }
       return board.on ? boardDrive(dt, ix, iy, len) : null;
     };
 
@@ -294,6 +296,11 @@
     }
     canvas.addEventListener("wheel", (e) => { if (top.on) top.h = clamp(top.h + e.deltaY * 0.4, 90, 460); }, { passive: true });
 
+    function bannerMsg(txt, sub) {
+      const b = document.createElement("div"); b.className = "gz-banner"; b.innerHTML = "<b></b>" + (sub ? "<span></span>" : ""); b.firstChild.textContent = txt; if (sub) b.lastChild.textContent = sub; document.body.appendChild(b);
+      setTimeout(() => b.classList.add("out"), 2200); setTimeout(() => b.remove(), 2900);
+    }
+
     // ================= 每一格後處理：鏡頭、姿勢、速度線 =================
     const speedFx = document.createElement("div"); speedFx.id = "gz-speed"; stage.appendChild(speedFx);
     const orig = P.update;
@@ -312,6 +319,20 @@
         av.rotation.z = -board.steer * clamp(Math.abs(board.speed) / SK.down, 0, 1) * 0.3; // 轉彎往內側傾
         if (P.jy < 0.03) { L.legL.rotation.x = 0.3; L.legR.rotation.x = -0.3; L.armL.rotation.x = -0.35; L.armR.rotation.x = 0.5; av.children[0].position.y = 1.05; }
       } else P.avatar.rotation.z = 0;
+      if (auto.manual && auto.path) { // 導引中：靠近目前的路點就換下一個，路線帶跟著縮短
+        let moved = false;
+        while (auto.i < auto.path.length - 1 && Math.hypot(auto.path[auto.i].x - P.x, auto.path[auto.i].z - P.z) < 8) { auto.i++; moved = true; }
+        if (moved) drawRibbon();
+      }
+      if (board.on) { // 飛躍特技：在滑板上跳起來，比平常跳得高一點；在空中超過 0.8 秒轉一圈並加分
+        const air = P.jy > 0.05;
+        if (air && !board.air) { board.air = true; board.airT = 0; if (P.vy > 7 && P.vy < 10) P.vy = 11; }
+        if (air) { board.airT += dt; P.avatar.rotation.y += Math.min(1, board.airT / 0.92) * 6.283; }
+        else if (board.air) {
+          board.air = false;
+          if (board.airT > 0.8) { board.tricks = (board.tricks || 0) + 1; bannerMsg("✨ 飛躍成功 +10m！", "空中 " + board.airT.toFixed(1) + " 秒"); try { Fx.right && Fx.right(); } catch (_) { /* 沒音效就算了 */ } if (W.ride.onTrick) W.ride.onTrick(board.airT); }
+        }
+      } else board.air = false;
       if (top.on) {
         camera.position.set(P.x, P.y + top.h, P.z); camera.up.set(Math.sin(P.heading), 0, -Math.cos(P.heading)); camera.lookAt(P.x, P.y, P.z);
         mark.position.set(P.x, P.y + 6, P.z); mark.rotation.y = -P.heading;
@@ -418,6 +439,6 @@
       }, 120);
     }
 
-    W.ride = { board, auto, top, setTop, goTo, planRoute, startPath, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
+    W.ride = { board, auto, top, setTop, goTo, planRoute, startPath, startGuide, banner: bannerMsg, setBoard, cancelAuto, graph: { nodes, adj }, astar, nearest }; // 自動測試與除錯用
   }
 })();

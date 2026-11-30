@@ -138,6 +138,7 @@
       // 接圖鑑：拍到就蓋護照章；三星升到至少銀星
       try { Progress.seen(a.id); W.actors.refresh(a.id); W.ui.drawCount && W.ui.drawCount(); if (r.stars === 3) W.mastery.silver(a.id, name); } catch (e) { /* 圖鑑接不上也要讓照片出來 */ }
       polaroid(canvas, name, r, better && old);
+      if (W.photo && W.photo.onShot) try { W.photo.onShot({ entry: c.e, stars: r.stars, score: r.score }); } catch (e) { /* 任務判定出錯不影響拍照 */ }
       say(r.tip); try { if (grade() === "low" && Speak.ok()) Speak.say(r.tip); } catch (e) { /* 沒朗讀就算了 */ }
       if (r.stars === 3) try { Fx.right && Fx.right(); } catch (e) { /* 沒音效就算了 */ }
     }
